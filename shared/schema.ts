@@ -1,18 +1,215 @@
-import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { sql, relations } from "drizzle-orm";
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  integer,
+  boolean,
+  serial,
+} from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Session storage table for Replit Auth
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// Users table for Replit Auth
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  totalStars: integer("total_stars").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+// Shows table (anime, movies, TV series)
+export const shows = pgTable("shows", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  category: varchar("category", { length: 50 }).notNull(), // anime, movie, tv_series
+  description: text("description"),
+  imageUrl: varchar("image_url", { length: 500 }),
+  totalQuestions: integer("total_questions").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
+// Questions table
+export const questions = pgTable("questions", {
+  id: serial("id").primaryKey(),
+  showId: integer("show_id").notNull().references(() => shows.id),
+  starLevel: integer("star_level").notNull(), // 1-10
+  questionText: text("question_text").notNull(),
+  options: jsonb("options").notNull(), // array of 4 options
+  correctAnswer: integer("correct_answer").notNull(), // index 0-3
+  isBossQuestion: boolean("is_boss_question").default(false),
+  imageUrl: varchar("image_url", { length: 500 }),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User progress for each show
+export const userProgress = pgTable("user_progress", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  showId: integer("show_id").notNull().references(() => shows.id),
+  currentStarLevel: integer("current_star_level").default(1),
+  questionsAnsweredCorrectly: integer("questions_answered_correctly").default(0),
+  bossDefeated: boolean("boss_defeated").default(false),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Badges table
+export const badges = pgTable("badges", {
+  id: serial("id").primaryKey(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  iconName: varchar("icon_name", { length: 50 }).notNull(),
+  rarity: varchar("rarity", { length: 20 }).default("bronze"), // bronze, silver, gold
+  requirement: jsonb("requirement"), // e.g., { type: "star_level", showId: 1, level: 5 }
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// User badges (earned)
+export const userBadges = pgTable("user_badges", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  badgeId: integer("badge_id").notNull().references(() => badges.id),
+  earnedAt: timestamp("earned_at").defaultNow(),
+});
+
+// Quiz sessions (for tracking current quiz attempts)
+export const quizSessions = pgTable("quiz_sessions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  showId: integer("show_id").notNull().references(() => shows.id),
+  starLevel: integer("star_level").notNull(),
+  currentQuestionIndex: integer("current_question_index").default(0),
+  correctAnswers: integer("correct_answers").default(0),
+  totalQuestions: integer("total_questions").default(5),
+  isComplete: boolean("is_complete").default(false),
+  isBossRound: boolean("is_boss_round").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  progress: many(userProgress),
+  badges: many(userBadges),
+  quizSessions: many(quizSessions),
+}));
+
+export const showsRelations = relations(shows, ({ many }) => ({
+  questions: many(questions),
+  userProgress: many(userProgress),
+}));
+
+export const questionsRelations = relations(questions, ({ one }) => ({
+  show: one(shows, {
+    fields: [questions.showId],
+    references: [shows.id],
+  }),
+}));
+
+export const userProgressRelations = relations(userProgress, ({ one }) => ({
+  user: one(users, {
+    fields: [userProgress.userId],
+    references: [users.id],
+  }),
+  show: one(shows, {
+    fields: [userProgress.showId],
+    references: [shows.id],
+  }),
+}));
+
+export const badgesRelations = relations(badges, ({ many }) => ({
+  userBadges: many(userBadges),
+}));
+
+export const userBadgesRelations = relations(userBadges, ({ one }) => ({
+  user: one(users, {
+    fields: [userBadges.userId],
+    references: [users.id],
+  }),
+  badge: one(badges, {
+    fields: [userBadges.badgeId],
+    references: [badges.id],
+  }),
+}));
+
+export const quizSessionsRelations = relations(quizSessions, ({ one }) => ({
+  user: one(users, {
+    fields: [quizSessions.userId],
+    references: [users.id],
+  }),
+  show: one(shows, {
+    fields: [quizSessions.showId],
+    references: [shows.id],
+  }),
+}));
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertShowSchema = createInsertSchema(shows).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertQuestionSchema = createInsertSchema(questions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserProgressSchema = createInsertSchema(userProgress).omit({
+  id: true,
+  updatedAt: true,
+});
+
+export const insertBadgeSchema = createInsertSchema(badges).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertUserBadgeSchema = createInsertSchema(userBadges).omit({
+  id: true,
+  earnedAt: true,
+});
+
+export const insertQuizSessionSchema = createInsertSchema(quizSessions).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
+export type Show = typeof shows.$inferSelect;
+export type InsertShow = z.infer<typeof insertShowSchema>;
+export type Question = typeof questions.$inferSelect;
+export type InsertQuestion = z.infer<typeof insertQuestionSchema>;
+export type UserProgress = typeof userProgress.$inferSelect;
+export type InsertUserProgress = z.infer<typeof insertUserProgressSchema>;
+export type Badge = typeof badges.$inferSelect;
+export type InsertBadge = z.infer<typeof insertBadgeSchema>;
+export type UserBadge = typeof userBadges.$inferSelect;
+export type InsertUserBadge = z.infer<typeof insertUserBadgeSchema>;
+export type QuizSession = typeof quizSessions.$inferSelect;
+export type InsertQuizSession = z.infer<typeof insertQuizSessionSchema>;
