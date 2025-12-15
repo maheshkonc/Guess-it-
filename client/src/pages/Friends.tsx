@@ -48,7 +48,8 @@ export default function Friends() {
     },
     onSuccess: () => {
       toast({ title: "Friend request sent!" });
-      queryClient.invalidateQueries({ queryKey: ["/api/users/search"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/users/search", searchQuery] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends/requests"] });
     },
     onError: (error: Error) => {
       toast({ title: "Error", description: error.message, variant: "destructive" });
