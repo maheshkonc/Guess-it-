@@ -29,13 +29,21 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   updateUserTotalStars(userId: string, stars: number): Promise<void>;
   getLeaderboard(limit?: number): Promise<User[]>;
+  getAllUsers(): Promise<User[]>;
+  updateUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined>;
 
   getAllShows(): Promise<Show[]>;
   getShow(id: number): Promise<Show | undefined>;
   createShow(show: InsertShow): Promise<Show>;
+  updateShow(id: number, data: Partial<Show>): Promise<Show | undefined>;
+  deleteShow(id: number): Promise<boolean>;
 
   getQuestionsByShowAndLevel(showId: number, level: number): Promise<Question[]>;
+  getAllQuestionsByShow(showId: number): Promise<Question[]>;
+  getQuestion(id: number): Promise<Question | undefined>;
   createQuestion(question: InsertQuestion): Promise<Question>;
+  updateQuestion(id: number, data: Partial<Question>): Promise<Question | undefined>;
+  deleteQuestion(id: number): Promise<boolean>;
   getQuestionCountByShow(showId: number): Promise<number>;
 
   getUserProgress(userId: string): Promise<UserProgress[]>;
@@ -45,7 +53,10 @@ export interface IStorage {
   updateUserProgress(userId: string, showId: number, data: Partial<UserProgress>): Promise<UserProgress | undefined>;
 
   getAllBadges(): Promise<Badge[]>;
+  getBadge(id: number): Promise<Badge | undefined>;
   createBadge(badge: InsertBadge): Promise<Badge>;
+  updateBadge(id: number, data: Partial<Badge>): Promise<Badge | undefined>;
+  deleteBadge(id: number): Promise<boolean>;
 
   getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]>;
   awardBadge(userId: string, badgeId: number): Promise<UserBadge>;
@@ -64,9 +75,15 @@ export class DatabaseStorage implements IStorage {
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
+    const existingUsers = await db.select({ count: sql<number>`count(*)` }).from(users);
+    const isFirstUser = Number(existingUsers[0].count) === 0;
+    
     const [user] = await db
       .insert(users)
-      .values(userData)
+      .values({
+        ...userData,
+        isAdmin: isFirstUser ? true : undefined,
+      })
       .onConflictDoUpdate({
         target: users.id,
         set: {
@@ -96,6 +113,19 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async updateUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined> {
+    const [updated] = await db
+      .update(users)
+      .set({ isAdmin, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
+  }
+
   async getAllShows(): Promise<Show[]> {
     return await db.select().from(shows);
   }
@@ -110,6 +140,23 @@ export class DatabaseStorage implements IStorage {
     return newShow;
   }
 
+  async updateShow(id: number, data: Partial<Show>): Promise<Show | undefined> {
+    const [updated] = await db
+      .update(shows)
+      .set(data)
+      .where(eq(shows.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteShow(id: number): Promise<boolean> {
+    await db.delete(questions).where(eq(questions.showId, id));
+    await db.delete(userProgress).where(eq(userProgress.showId, id));
+    await db.delete(quizSessions).where(eq(quizSessions.showId, id));
+    const result = await db.delete(shows).where(eq(shows.id, id)).returning();
+    return result.length > 0;
+  }
+
   async getQuestionsByShowAndLevel(showId: number, level: number): Promise<Question[]> {
     return await db
       .select()
@@ -120,6 +167,33 @@ export class DatabaseStorage implements IStorage {
   async createQuestion(question: InsertQuestion): Promise<Question> {
     const [newQuestion] = await db.insert(questions).values(question).returning();
     return newQuestion;
+  }
+
+  async getAllQuestionsByShow(showId: number): Promise<Question[]> {
+    return await db
+      .select()
+      .from(questions)
+      .where(eq(questions.showId, showId))
+      .orderBy(questions.starLevel);
+  }
+
+  async getQuestion(id: number): Promise<Question | undefined> {
+    const [question] = await db.select().from(questions).where(eq(questions.id, id));
+    return question;
+  }
+
+  async updateQuestion(id: number, data: Partial<Question>): Promise<Question | undefined> {
+    const [updated] = await db
+      .update(questions)
+      .set(data)
+      .where(eq(questions.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteQuestion(id: number): Promise<boolean> {
+    const result = await db.delete(questions).where(eq(questions.id, id)).returning();
+    return result.length > 0;
   }
 
   async getQuestionCountByShow(showId: number): Promise<number> {
@@ -183,9 +257,29 @@ export class DatabaseStorage implements IStorage {
     return await db.select().from(badges);
   }
 
+  async getBadge(id: number): Promise<Badge | undefined> {
+    const [badge] = await db.select().from(badges).where(eq(badges.id, id));
+    return badge;
+  }
+
   async createBadge(badge: InsertBadge): Promise<Badge> {
     const [newBadge] = await db.insert(badges).values(badge).returning();
     return newBadge;
+  }
+
+  async updateBadge(id: number, data: Partial<Badge>): Promise<Badge | undefined> {
+    const [updated] = await db
+      .update(badges)
+      .set(data)
+      .where(eq(badges.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteBadge(id: number): Promise<boolean> {
+    await db.delete(userBadges).where(eq(userBadges.badgeId, id));
+    const result = await db.delete(badges).where(eq(badges.id, id)).returning();
+    return result.length > 0;
   }
 
   async getUserBadges(userId: string): Promise<(UserBadge & { badge: Badge })[]> {

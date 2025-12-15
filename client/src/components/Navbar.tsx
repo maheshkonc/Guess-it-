@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./ThemeToggle";
-import { Star, Trophy, User, LogOut, Gamepad2 } from "lucide-react";
+import { Star, Trophy, User, LogOut, Gamepad2, ShieldCheck } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import type { User as UserType } from "@shared/schema";
 
@@ -97,6 +97,17 @@ export function Navbar({ user }: NavbarProps) {
                     Profile
                   </DropdownMenuItem>
                 </Link>
+                {user.isAdmin && (
+                  <Link href="/admin">
+                    <DropdownMenuItem
+                      className="cursor-pointer gap-2"
+                      data-testid="link-admin"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      Admin Panel
+                    </DropdownMenuItem>
+                  </Link>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer gap-2 text-destructive focus:text-destructive"

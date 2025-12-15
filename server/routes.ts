@@ -1,7 +1,20 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
+import { z } from "zod";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { insertShowSchema, insertQuestionSchema, insertBadgeSchema } from "@shared/schema";
+
+const isAdmin = async (req: any, res: Response, next: NextFunction) => {
+  if (!req.user?.claims?.sub) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  const user = await storage.getUser(req.user.claims.sub);
+  if (!user?.isAdmin) {
+    return res.status(403).json({ message: "Admin access required" });
+  }
+  next();
+};
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupAuth(app);
@@ -219,6 +232,205 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching leaderboard:", error);
       res.status(500).json({ message: "Failed to fetch leaderboard" });
+    }
+  });
+
+  // Admin Routes
+  app.get("/api/admin/users", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allUsers = await storage.getAllUsers();
+      res.json(allUsers);
+    } catch (error) {
+      console.error("Error fetching users:", error);
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
+  app.patch("/api/admin/users/:id/admin", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const bodySchema = z.object({ isAdmin: z.boolean() });
+      const parsed = bodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const updated = await storage.updateUserAdmin(req.params.id, parsed.data.isAdmin);
+      if (!updated) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  app.post("/api/admin/shows", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertShowSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const show = await storage.createShow(parsed.data);
+      res.json(show);
+    } catch (error) {
+      console.error("Error creating show:", error);
+      res.status(500).json({ message: "Failed to create show" });
+    }
+  });
+
+  app.patch("/api/admin/shows/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid show ID" });
+      }
+      const parsed = insertShowSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const updated = await storage.updateShow(id, parsed.data);
+      if (!updated) {
+        return res.status(404).json({ message: "Show not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating show:", error);
+      res.status(500).json({ message: "Failed to update show" });
+    }
+  });
+
+  app.delete("/api/admin/shows/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid show ID" });
+      }
+      const deleted = await storage.deleteShow(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Show not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting show:", error);
+      res.status(500).json({ message: "Failed to delete show" });
+    }
+  });
+
+  app.get("/api/admin/shows/:showId/questions", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const showId = parseInt(req.params.showId);
+      if (isNaN(showId)) {
+        return res.status(400).json({ message: "Invalid show ID" });
+      }
+      const questionList = await storage.getAllQuestionsByShow(showId);
+      res.json(questionList);
+    } catch (error) {
+      console.error("Error fetching questions:", error);
+      res.status(500).json({ message: "Failed to fetch questions" });
+    }
+  });
+
+  app.post("/api/admin/questions", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertQuestionSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const question = await storage.createQuestion(parsed.data);
+      res.json(question);
+    } catch (error) {
+      console.error("Error creating question:", error);
+      res.status(500).json({ message: "Failed to create question" });
+    }
+  });
+
+  app.patch("/api/admin/questions/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid question ID" });
+      }
+      const parsed = insertQuestionSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const updated = await storage.updateQuestion(id, parsed.data);
+      if (!updated) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating question:", error);
+      res.status(500).json({ message: "Failed to update question" });
+    }
+  });
+
+  app.delete("/api/admin/questions/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid question ID" });
+      }
+      const deleted = await storage.deleteQuestion(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Question not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting question:", error);
+      res.status(500).json({ message: "Failed to delete question" });
+    }
+  });
+
+  app.post("/api/admin/badges", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const parsed = insertBadgeSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const badge = await storage.createBadge(parsed.data);
+      res.json(badge);
+    } catch (error) {
+      console.error("Error creating badge:", error);
+      res.status(500).json({ message: "Failed to create badge" });
+    }
+  });
+
+  app.patch("/api/admin/badges/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid badge ID" });
+      }
+      const parsed = insertBadgeSchema.partial().safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const updated = await storage.updateBadge(id, parsed.data);
+      if (!updated) {
+        return res.status(404).json({ message: "Badge not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating badge:", error);
+      res.status(500).json({ message: "Failed to update badge" });
+    }
+  });
+
+  app.delete("/api/admin/badges/:id", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid badge ID" });
+      }
+      const deleted = await storage.deleteBadge(id);
+      if (!deleted) {
+        return res.status(404).json({ message: "Badge not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting badge:", error);
+      res.status(500).json({ message: "Failed to delete badge" });
     }
   });
 
