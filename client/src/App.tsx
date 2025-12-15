@@ -10,6 +10,7 @@ import Home from "@/pages/Home";
 import Quiz from "@/pages/Quiz";
 import Leaderboard from "@/pages/Leaderboard";
 import Profile from "@/pages/Profile";
+import Friends from "@/pages/Friends";
 import Admin from "@/pages/Admin";
 
 function Router() {
@@ -28,6 +29,7 @@ function Router() {
           <Route path="/quiz/:id" component={Quiz} />
           <Route path="/leaderboard" component={Leaderboard} />
           <Route path="/profile" component={Profile} />
+          <Route path="/friends" component={Friends} />
           <Route path="/admin" component={Admin} />
         </>
       )}
