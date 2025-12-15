@@ -594,6 +594,14 @@ function QuestionsManager({
                     placeholder="https://example.com/question-image.jpg"
                     data-testid="input-question-image"
                   />
+                  {formData.imageUrl && (
+                    <img
+                      src={formData.imageUrl}
+                      alt="Preview"
+                      className="w-full max-h-40 object-cover rounded-md mt-2"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    />
+                  )}
                 </div>
                 <div className="flex items-center gap-2">
                   <Switch
@@ -647,11 +655,22 @@ function QuestionsManager({
               <Card key={q.id} data-testid={`card-question-${q.id}`}>
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-4">
+                    {q.imageUrl && (
+                      <img
+                        src={q.imageUrl}
+                        alt=""
+                        className="w-20 h-20 object-cover rounded-md shrink-0"
+                        data-testid={`img-question-${q.id}`}
+                      />
+                    )}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-2">
                         <Badge variant="outline">Level {q.starLevel}</Badge>
                         {q.isBossQuestion && (
                           <Badge variant="destructive">Boss</Badge>
+                        )}
+                        {q.imageUrl && (
+                          <Badge variant="secondary">Has Image</Badge>
                         )}
                       </div>
                       <p className="font-medium mb-2">{q.questionText}</p>
