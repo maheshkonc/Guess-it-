@@ -79,6 +79,7 @@ export const badges = pgTable("badges", {
   description: text("description"),
   iconName: varchar("icon_name", { length: 50 }).notNull(),
   rarity: varchar("rarity", { length: 20 }).default("bronze"), // bronze, silver, gold
+  title: varchar("title", { length: 100 }), // Special title granted by this badge
   requirement: jsonb("requirement"), // e.g., { type: "star_level", showId: 1, level: 5 }
   createdAt: timestamp("created_at").defaultNow(),
 });

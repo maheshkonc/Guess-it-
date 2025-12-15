@@ -822,6 +822,7 @@ function BadgesManager() {
     description: "",
     iconName: "award",
     rarity: "bronze",
+    title: "",
   });
 
   const { data: badges, isLoading } = useQuery<BadgeType[]>({
@@ -868,7 +869,7 @@ function BadgesManager() {
   });
 
   const resetForm = () => {
-    setFormData({ name: "", description: "", iconName: "award", rarity: "bronze" });
+    setFormData({ name: "", description: "", iconName: "award", rarity: "bronze", title: "" });
   };
 
   const handleEdit = (badge: BadgeType) => {
@@ -878,6 +879,7 @@ function BadgesManager() {
       description: badge.description || "",
       iconName: badge.iconName,
       rarity: badge.rarity || "bronze",
+      title: badge.title || "",
     });
     setIsDialogOpen(true);
   };
@@ -965,6 +967,18 @@ function BadgesManager() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <Label>Title (optional)</Label>
+                <Input
+                  value={formData.title}
+                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                  placeholder="Special title granted by this badge"
+                  data-testid="input-badge-title"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Users display their highest-tier badge title on their profile
+                </p>
+              </div>
               <div className="flex justify-end gap-2">
                 <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
                   Cancel
@@ -993,7 +1007,7 @@ function BadgesManager() {
                 </div>
                 <div className="min-w-0">
                   <h3 className="font-semibold truncate">{badge.name}</h3>
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center gap-2 flex-wrap mt-1">
                     <Badge
                       variant="secondary"
                       className={`capitalize ${
@@ -1006,6 +1020,11 @@ function BadgesManager() {
                     >
                       {badge.rarity}
                     </Badge>
+                    {badge.title && (
+                      <Badge variant="outline" className="text-amber-600 dark:text-amber-400">
+                        Title: {badge.title}
+                      </Badge>
+                    )}
                   </div>
                   {badge.description && (
                     <p className="text-sm text-muted-foreground mt-1 truncate">

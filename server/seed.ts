@@ -73,6 +73,7 @@ const sampleBadges = [
     description: "Complete your first quiz",
     iconName: "Star",
     rarity: "bronze",
+    title: "Beginner",
     requirement: { type: "first_quiz" },
   },
   {
@@ -80,6 +81,7 @@ const sampleBadges = [
     description: "Earn 10 total stars",
     iconName: "Sparkles",
     rarity: "bronze",
+    title: "Rising Star",
     requirement: { type: "total_stars", count: 10 },
   },
   {
@@ -87,6 +89,7 @@ const sampleBadges = [
     description: "Earn 25 total stars",
     iconName: "Heart",
     rarity: "silver",
+    title: "Dedicated Fan",
     requirement: { type: "total_stars", count: 25 },
   },
   {
@@ -94,6 +97,7 @@ const sampleBadges = [
     description: "Earn 50 total stars",
     iconName: "Crown",
     rarity: "gold",
+    title: "Quiz Master",
     requirement: { type: "total_stars", count: 50 },
   },
   {
@@ -101,6 +105,7 @@ const sampleBadges = [
     description: "Reach level 5 on 3 different shows",
     iconName: "Compass",
     rarity: "silver",
+    title: "Explorer",
     requirement: { type: "shows_completed", count: 3 },
   },
   {
@@ -108,6 +113,7 @@ const sampleBadges = [
     description: "Reach level 5 on 5 different shows",
     iconName: "Trophy",
     rarity: "gold",
+    title: "Champion",
     requirement: { type: "shows_completed", count: 5 },
   },
 ];

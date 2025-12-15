@@ -43,12 +43,25 @@ export default function Profile() {
     queryKey: ["/api/badges"],
   });
 
-  const { data: userBadges } = useQuery<UserBadge[]>({
+  const { data: userBadges } = useQuery<(UserBadge & { badge: Badge })[]>({
     queryKey: ["/api/user/badges"],
     enabled: !!user,
   });
 
   const earnedBadgeIds = new Set(userBadges?.map((ub) => ub.badgeId) || []);
+
+  // Get user's highest-tier title from earned badges
+  // Sort by rarity (gold > silver > bronze), then by badge id (highest id first) for deterministic tie-breaking
+  // Unknown rarities default to bronze-level (rank 1) to prevent them outranking known tiers
+  const rarityRank: Record<string, number> = { gold: 3, silver: 2, bronze: 1 };
+  const userTitle = badges
+    ?.filter((b) => earnedBadgeIds.has(b.id) && b.title)
+    .sort((a, b) => {
+      const rarityA = rarityRank[a.rarity || "bronze"] ?? 1;
+      const rarityB = rarityRank[b.rarity || "bronze"] ?? 1;
+      const rarityDiff = rarityB - rarityA;
+      return rarityDiff !== 0 ? rarityDiff : b.id - a.id;
+    })[0]?.title;
 
   const displayName =
     user?.firstName ||
@@ -109,6 +122,14 @@ export default function Profile() {
                   >
                     {displayName}
                   </h1>
+                  {userTitle && (
+                    <p
+                      className="text-sm font-medium text-amber-600 dark:text-amber-400"
+                      data-testid="text-user-title"
+                    >
+                      {userTitle}
+                    </p>
+                  )}
                   {user?.email && (
                     <p className="text-muted-foreground">{user.email}</p>
                   )}
