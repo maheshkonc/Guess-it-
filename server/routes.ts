@@ -235,6 +235,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Friend Routes
+  app.get("/api/friends", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const friends = await storage.getFriends(userId);
+      res.json(friends);
+    } catch (error) {
+      console.error("Error fetching friends:", error);
+      res.status(500).json({ message: "Failed to fetch friends" });
+    }
+  });
+
+  app.get("/api/friends/requests", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const requests = await storage.getFriendRequests(userId);
+      res.json(requests);
+    } catch (error) {
+      console.error("Error fetching friend requests:", error);
+      res.status(500).json({ message: "Failed to fetch friend requests" });
+    }
+  });
+
+  app.get("/api/friends/leaderboard", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const leaderboard = await storage.getFriendsLeaderboard(userId);
+      res.json(leaderboard);
+    } catch (error) {
+      console.error("Error fetching friends leaderboard:", error);
+      res.status(500).json({ message: "Failed to fetch friends leaderboard" });
+    }
+  });
+
+  app.get("/api/users/search", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const query = (req.query.q as string) || "";
+      if (query.length < 2) {
+        return res.json([]);
+      }
+      const users = await storage.searchUsers(query, userId);
+      res.json(users);
+    } catch (error) {
+      console.error("Error searching users:", error);
+      res.status(500).json({ message: "Failed to search users" });
+    }
+  });
+
+  app.post("/api/friends/request", isAuthenticated, async (req: any, res) => {
+    try {
+      const senderId = req.user.claims.sub;
+      const bodySchema = z.object({ receiverId: z.string() });
+      const parsed = bodySchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
+      }
+      const { receiverId } = parsed.data;
+      
+      if (senderId === receiverId) {
+        return res.status(400).json({ message: "Cannot send friend request to yourself" });
+      }
+
+      const existing = await storage.getFriendship(senderId, receiverId);
+      if (existing) {
+        return res.status(400).json({ message: "Friend request already exists or you are already friends" });
+      }
+
+      const friendship = await storage.sendFriendRequest(senderId, receiverId);
+      res.json(friendship);
+    } catch (error) {
+      console.error("Error sending friend request:", error);
+      res.status(500).json({ message: "Failed to send friend request" });
+    }
+  });
+
+  app.post("/api/friends/accept/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const friendshipId = parseInt(req.params.id);
+      if (isNaN(friendshipId)) {
+        return res.status(400).json({ message: "Invalid friendship ID" });
+      }
+      const updated = await storage.updateFriendshipStatus(friendshipId, "accepted");
+      if (!updated) {
+        return res.status(404).json({ message: "Friend request not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error accepting friend request:", error);
+      res.status(500).json({ message: "Failed to accept friend request" });
+    }
+  });
+
+  app.post("/api/friends/reject/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const friendshipId = parseInt(req.params.id);
+      if (isNaN(friendshipId)) {
+        return res.status(400).json({ message: "Invalid friendship ID" });
+      }
+      const updated = await storage.updateFriendshipStatus(friendshipId, "rejected");
+      if (!updated) {
+        return res.status(404).json({ message: "Friend request not found" });
+      }
+      res.json(updated);
+    } catch (error) {
+      console.error("Error rejecting friend request:", error);
+      res.status(500).json({ message: "Failed to reject friend request" });
+    }
+  });
+
+  app.delete("/api/friends/:id", isAuthenticated, async (req: any, res) => {
+    try {
+      const friendshipId = parseInt(req.params.id);
+      if (isNaN(friendshipId)) {
+        return res.status(400).json({ message: "Invalid friendship ID" });
+      }
+      const deleted = await storage.deleteFriendship(friendshipId);
+      if (!deleted) {
+        return res.status(404).json({ message: "Friendship not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error removing friend:", error);
+      res.status(500).json({ message: "Failed to remove friend" });
+    }
+  });
+
   // Admin Routes
   app.get("/api/admin/users", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
