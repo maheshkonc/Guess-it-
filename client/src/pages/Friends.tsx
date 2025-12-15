@@ -9,12 +9,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, UserPlus, Search, Check, X, Star, Trophy } from "lucide-react";
+import { Users, UserPlus, Search, Check, X, Star, Trophy, Activity, Award } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { User, Friendship } from "@shared/schema";
+import type { User, Friendship, Activity as ActivityType, Badge, Show } from "@shared/schema";
+import { formatDistanceToNow } from "date-fns";
 
 interface FriendRequest extends Friendship {
   sender: User;
+}
+
+interface ActivityWithDetails extends ActivityType {
+  user: User;
+  badge?: Badge;
+  show?: Show;
 }
 
 export default function Friends() {
@@ -40,6 +47,11 @@ export default function Friends() {
   const { data: searchResults, isLoading: searchLoading } = useQuery<User[]>({
     queryKey: ["/api/users/search", searchQuery],
     enabled: isAuthenticated && searchQuery.length >= 2,
+  });
+
+  const { data: friendsActivities, isLoading: activitiesLoading } = useQuery<ActivityWithDetails[]>({
+    queryKey: ["/api/activities/friends"],
+    enabled: isAuthenticated,
   });
 
   const sendRequestMutation = useMutation({
@@ -126,15 +138,18 @@ export default function Friends() {
           </div>
 
           <Tabs defaultValue="friends" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="friends" data-testid="tab-friends">
                 Friends {friends && friends.length > 0 && `(${friends.length})`}
+              </TabsTrigger>
+              <TabsTrigger value="activity" data-testid="tab-activity">
+                Activity
               </TabsTrigger>
               <TabsTrigger value="requests" data-testid="tab-requests">
                 Requests {requests && requests.length > 0 && `(${requests.length})`}
               </TabsTrigger>
               <TabsTrigger value="find" data-testid="tab-find">
-                Find Friends
+                Find
               </TabsTrigger>
             </TabsList>
 
@@ -226,6 +241,77 @@ export default function Friends() {
                     </h3>
                     <p className="text-muted-foreground mb-4">
                       Find and add friends to compare scores!
+                    </p>
+                  </CardContent>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="activity" className="space-y-4">
+              {activitiesLoading ? (
+                <Card>
+                  <CardContent className="p-6 space-y-4">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <div key={i} className="flex items-center gap-4">
+                        <Skeleton className="w-10 h-10 rounded-full" />
+                        <Skeleton className="flex-1 h-12" />
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              ) : friendsActivities && friendsActivities.length > 0 ? (
+                <Card>
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                      <Activity className="w-5 h-5 text-blue-500" />
+                      Friend Activity
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-3">
+                    {friendsActivities.map((activity) => (
+                      <div
+                        key={activity.id}
+                        className="flex items-start gap-4 p-3 rounded-lg bg-muted/50"
+                        data-testid={`activity-${activity.id}`}
+                      >
+                        <Avatar className="mt-1">
+                          <AvatarImage src={activity.user.profileImageUrl || undefined} />
+                          <AvatarFallback>{getInitials(activity.user)}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium" data-testid={`text-activity-user-${activity.id}`}>
+                            {getDisplayName(activity.user)}
+                          </p>
+                          <div className="flex items-center gap-2 text-sm">
+                            {activity.type === "badge_earned" ? (
+                              <Award className="w-4 h-4 text-amber-500" />
+                            ) : (
+                              <Star className="w-4 h-4 text-amber-500" />
+                            )}
+                            <span className="text-muted-foreground" data-testid={`text-activity-message-${activity.id}`}>
+                              {activity.message}
+                            </span>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1" data-testid={`text-activity-time-${activity.id}`}>
+                            {activity.createdAt &&
+                              formatDistanceToNow(new Date(activity.createdAt), { addSuffix: true })}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              ) : (
+                <Card>
+                  <CardContent className="p-12 text-center">
+                    <Activity className="w-16 h-16 text-muted-foreground/50 mx-auto mb-4" />
+                    <h3 className="font-display font-semibold text-xl mb-2">
+                      No Activity Yet
+                    </h3>
+                    <p className="text-muted-foreground">
+                      {friends && friends.length > 0
+                        ? "Your friends haven't completed any quizzes yet."
+                        : "Add some friends to see their activity!"}
                     </p>
                   </CardContent>
                 </Card>

@@ -117,6 +117,18 @@ export const quizSessions = pgTable("quiz_sessions", {
   completedAt: timestamp("completed_at"),
 });
 
+// Activities table for achievement sharing
+export const activities = pgTable("activities", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  type: varchar("type", { length: 50 }).notNull(), // badge_earned, level_up, quiz_complete
+  badgeId: integer("badge_id").references(() => badges.id),
+  showId: integer("show_id").references(() => shows.id),
+  starLevel: integer("star_level"),
+  message: text("message"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   progress: many(userProgress),
@@ -184,6 +196,21 @@ export const quizSessionsRelations = relations(quizSessions, ({ one }) => ({
   }),
 }));
 
+export const activitiesRelations = relations(activities, ({ one }) => ({
+  user: one(users, {
+    fields: [activities.userId],
+    references: [users.id],
+  }),
+  badge: one(badges, {
+    fields: [activities.badgeId],
+    references: [badges.id],
+  }),
+  show: one(shows, {
+    fields: [activities.showId],
+    references: [shows.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -227,6 +254,11 @@ export const insertFriendshipSchema = createInsertSchema(friendships).omit({
   updatedAt: true,
 });
 
+export const insertActivitySchema = createInsertSchema(activities).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -244,3 +276,5 @@ export type QuizSession = typeof quizSessions.$inferSelect;
 export type InsertQuizSession = z.infer<typeof insertQuizSessionSchema>;
 export type Friendship = typeof friendships.$inferSelect;
 export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
+export type Activity = typeof activities.$inferSelect;
+export type InsertActivity = z.infer<typeof insertActivitySchema>;

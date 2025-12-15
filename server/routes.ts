@@ -193,6 +193,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
         await storage.updateUserTotalStars(userId, totalStars);
 
+        const show = await storage.getShow(showId);
+        await storage.createActivity({
+          userId,
+          type: "level_up",
+          showId,
+          starLevel: newLevel,
+          message: `Reached level ${newLevel} in ${show?.title || "a show"}!`,
+        });
+
         await checkAndAwardBadges(userId, showId, newLevel, totalStars);
       }
 
@@ -359,6 +368,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error removing friend:", error);
       res.status(500).json({ message: "Failed to remove friend" });
+    }
+  });
+
+  // Activity Routes
+  app.get("/api/activities", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = parseInt(req.query.limit as string) || 20;
+      const userActivities = await storage.getUserActivities(userId, limit);
+      res.json(userActivities);
+    } catch (error) {
+      console.error("Error fetching activities:", error);
+      res.status(500).json({ message: "Failed to fetch activities" });
+    }
+  });
+
+  app.get("/api/activities/friends", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const friendsActivities = await storage.getFriendsActivities(userId, limit);
+      res.json(friendsActivities);
+    } catch (error) {
+      console.error("Error fetching friends activities:", error);
+      res.status(500).json({ message: "Failed to fetch friends activities" });
     }
   });
 
@@ -614,6 +648,12 @@ async function checkAndAwardBadges(
 
     if (shouldAward) {
       await storage.awardBadge(userId, badge.id);
+      await storage.createActivity({
+        userId,
+        type: "badge_earned",
+        badgeId: badge.id,
+        message: `Earned the "${badge.name}" badge!`,
+      });
     }
   }
 }

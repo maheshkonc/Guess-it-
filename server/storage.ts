@@ -7,6 +7,7 @@ import {
   userBadges,
   quizSessions,
   friendships,
+  activities,
   type User,
   type UpsertUser,
   type Show,
@@ -23,6 +24,8 @@ import {
   type InsertQuizSession,
   type Friendship,
   type InsertFriendship,
+  type Activity,
+  type InsertActivity,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, or, ilike } from "drizzle-orm";
@@ -79,6 +82,11 @@ export interface IStorage {
   deleteFriendship(id: number): Promise<boolean>;
   searchUsers(query: string, excludeUserId: string): Promise<User[]>;
   getFriendsLeaderboard(userId: string): Promise<User[]>;
+
+  // Activity methods
+  createActivity(activity: InsertActivity): Promise<Activity>;
+  getUserActivities(userId: string, limit?: number): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]>;
+  getFriendsActivities(userId: string, limit?: number): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -463,6 +471,54 @@ export class DatabaseStorage implements IStorage {
     const currentUser = await this.getUser(userId);
     const allUsers = currentUser ? [currentUser, ...friends] : friends;
     return allUsers.sort((a, b) => (b.totalStars || 0) - (a.totalStars || 0));
+  }
+
+  async createActivity(activity: InsertActivity): Promise<Activity> {
+    const [created] = await db.insert(activities).values(activity).returning();
+    return created;
+  }
+
+  async getUserActivities(userId: string, limit: number = 20): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]> {
+    const results = await db
+      .select()
+      .from(activities)
+      .leftJoin(users, eq(activities.userId, users.id))
+      .leftJoin(badges, eq(activities.badgeId, badges.id))
+      .leftJoin(shows, eq(activities.showId, shows.id))
+      .where(eq(activities.userId, userId))
+      .orderBy(desc(activities.createdAt))
+      .limit(limit);
+
+    return results.map((r) => ({
+      ...r.activities,
+      user: r.users!,
+      badge: r.badges || undefined,
+      show: r.shows || undefined,
+    }));
+  }
+
+  async getFriendsActivities(userId: string, limit: number = 50): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]> {
+    const friends = await this.getFriends(userId);
+    const friendIds = friends.map((f) => f.id);
+    
+    if (friendIds.length === 0) return [];
+
+    const results = await db
+      .select()
+      .from(activities)
+      .leftJoin(users, eq(activities.userId, users.id))
+      .leftJoin(badges, eq(activities.badgeId, badges.id))
+      .leftJoin(shows, eq(activities.showId, shows.id))
+      .where(sql`${activities.userId} IN (${sql.join(friendIds.map(id => sql`${id}`), sql`, `)})`)
+      .orderBy(desc(activities.createdAt))
+      .limit(limit);
+
+    return results.map((r) => ({
+      ...r.activities,
+      user: r.users!,
+      badge: r.badges || undefined,
+      show: r.shows || undefined,
+    }));
   }
 }
 
