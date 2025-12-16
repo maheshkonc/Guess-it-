@@ -8,8 +8,8 @@ export default function Landing() {
 
   return (
     <div 
-      className="min-h-screen flex items-center justify-center bg-cover bg-center bg-no-repeat relative"
-      style={{ backgroundImage: `url(${landingBg})` }}
+      className="min-h-screen flex items-center justify-center bg-cover bg-no-repeat relative"
+      style={{ backgroundImage: `url(${landingBg})`, backgroundPosition: 'center top' }}
     >
       <div className="absolute inset-0 bg-black/30" />
       
