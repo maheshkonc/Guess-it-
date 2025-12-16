@@ -22,6 +22,49 @@ interface AnimeData {
   episodes: JikanEpisode[];
 }
 
+// Build known facts for validation
+function buildKnownFacts(animeData: AnimeData): Set<string> {
+  const { anime, characters, staff, episodes } = animeData;
+  const facts = new Set<string>();
+  
+  // Basic facts
+  const title = anime.title_english || anime.title;
+  facts.add(title.toLowerCase());
+  if (anime.title_japanese) facts.add(anime.title_japanese.toLowerCase());
+  facts.add(anime.type.toLowerCase());
+  if (anime.year) facts.add(anime.year.toString());
+  if (anime.episodes) facts.add(anime.episodes.toString());
+  if (anime.season) facts.add(anime.season.toLowerCase());
+  if (anime.score) facts.add(anime.score.toFixed(2));
+  facts.add(anime.status.toLowerCase());
+  
+  // Studios
+  anime.studios.forEach(s => facts.add(s.name.toLowerCase()));
+  
+  // Genres, themes, demographics
+  anime.genres.forEach(g => facts.add(g.name.toLowerCase()));
+  anime.themes.forEach(t => facts.add(t.name.toLowerCase()));
+  anime.demographics.forEach(d => facts.add(d.name.toLowerCase()));
+  
+  // Characters
+  characters.forEach(c => facts.add(c.character.name.toLowerCase()));
+  
+  // Staff
+  staff.forEach(s => facts.add(s.person.name.toLowerCase()));
+  
+  // Voice actors
+  characters.forEach(c => {
+    c.voice_actors.forEach(va => facts.add(va.person.name.toLowerCase()));
+  });
+  
+  // Episodes
+  episodes.forEach(e => {
+    if (e.title) facts.add(e.title.toLowerCase());
+  });
+  
+  return facts;
+}
+
 export async function generateAIQuizQuestions(
   animeData: AnimeData
 ): Promise<AIGeneratedQuestion[]> {
@@ -46,39 +89,41 @@ export async function generateAIQuizQuestions(
       .map(va => ({ character: c.character.name, va: va.person.name }))
   );
 
-  // Build the comprehensive data context
+  // Build the comprehensive data context with exact values emphasized
+  const year = anime.year || (anime.aired?.prop?.from?.year) || "Unknown";
+  
   const animeContext = `
-=== ANIME DATA (USE ONLY THIS DATA - DO NOT USE OUTSIDE KNOWLEDGE) ===
+=== ANIME DATA (USE ONLY THESE EXACT VALUES) ===
 
 BASIC INFO:
-- English Title: ${title}
-- Japanese Title: ${anime.title_japanese || "Not provided"}
-- Type: ${anime.type}
+- English Title: "${title}"
+- Japanese Title: "${anime.title_japanese || "Not provided"}"
+- Type: "${anime.type}"
 - Total Episodes: ${anime.episodes !== null ? anime.episodes : "Unknown"}
-- Status: ${anime.status}
-- Year: ${anime.year || "Unknown"}
-- Season: ${anime.season ? anime.season.charAt(0).toUpperCase() + anime.season.slice(1) : "Unknown"}
+- Status: "${anime.status}"
+- YEAR AIRED: ${year} (USE THIS EXACT YEAR)
+- Season: "${anime.season ? anime.season.charAt(0).toUpperCase() + anime.season.slice(1) : "Unknown"}"
 - MAL Score: ${anime.score !== null ? anime.score.toFixed(2) : "Not rated"}
 - MAL Rank: ${anime.rank !== null ? `#${anime.rank}` : "Not ranked"}
 - MAL Popularity: ${anime.popularity !== null ? `#${anime.popularity}` : "Unknown"}
 
 PRODUCTION:
-- Studios: ${anime.studios.map(s => s.name).join(", ") || "Unknown"}
-- Genres: ${anime.genres.map(g => g.name).join(", ") || "None listed"}
-- Themes: ${anime.themes.map(t => t.name).join(", ") || "None listed"}
-- Demographics: ${anime.demographics.map(d => d.name).join(", ") || "None listed"}
+- Studios: ${anime.studios.map(s => `"${s.name}"`).join(", ") || "Unknown"}
+- Genres: ${anime.genres.map(g => `"${g.name}"`).join(", ") || "None listed"}
+- Themes: ${anime.themes.map(t => `"${t.name}"`).join(", ") || "None listed"}
+- Demographics: ${anime.demographics.map(d => `"${d.name}"`).join(", ") || "None listed"}
 
 STAFF:
-${Object.entries(staffByRole).slice(0, 10).map(([role, names]) => `- ${role}: ${names.slice(0, 3).join(", ")}`).join("\n") || "No staff data"}
+${Object.entries(staffByRole).slice(0, 10).map(([role, names]) => `- ${role}: ${names.slice(0, 3).map(n => `"${n}"`).join(", ")}`).join("\n") || "No staff data"}
 
 MAIN CHARACTERS:
-${mainCharacters.map(c => `- ${c.character.name} (Main)`).join("\n") || "No main characters listed"}
+${mainCharacters.map(c => `- "${c.character.name}" (Main)`).join("\n") || "No main characters listed"}
 
 SUPPORTING CHARACTERS:
-${supportingCharacters.slice(0, 10).map(c => `- ${c.character.name} (Supporting)`).join("\n") || "No supporting characters listed"}
+${supportingCharacters.slice(0, 10).map(c => `- "${c.character.name}" (Supporting)`).join("\n") || "No supporting characters listed"}
 
 JAPANESE VOICE ACTORS:
-${japaneseVAs.slice(0, 10).map(v => `- ${v.va} voices ${v.character}`).join("\n") || "No voice actor data"}
+${japaneseVAs.slice(0, 10).map(v => `- "${v.va}" voices "${v.character}"`).join("\n") || "No voice actor data"}
 
 EPISODES (First 10):
 ${episodes.slice(0, 10).map((e, i) => `- Episode ${e.mal_id || i+1}: "${e.title}"`).join("\n") || "No episode data"}
@@ -89,49 +134,41 @@ ${anime.synopsis || "No synopsis available"}
 
   const systemPrompt = `You are a precise quiz question generator for an anime trivia game.
 
-CRITICAL RULES - VIOLATION WILL CAUSE REJECTION:
-1. ONLY use facts explicitly stated in the provided data. DO NOT use any outside knowledge.
-2. If a fact is "Unknown", "Not provided", or "None listed", DO NOT create questions about it.
-3. Every correct answer MUST be directly verifiable from the provided data.
-4. Wrong answers must be plausible but clearly not matching any data provided.
-5. DO NOT invent, assume, or hallucinate ANY information.
-6. DO NOT use emojis anywhere.
+ABSOLUTE RULES - VIOLATION = REJECTION:
+1. ONLY use the EXACT values in quotes from the provided data
+2. For year questions, the correct answer MUST be the exact year shown (e.g., if "YEAR AIRED: 2002", the answer is "2002")
+3. The correctAnswerText MUST exactly match one of the 4 options
+4. The correctAnswer index MUST point to the option that matches correctAnswerText
+5. DO NOT use any outside knowledge - only the data provided
+6. DO NOT use emojis
 
-QUESTION QUALITY RULES:
-- Questions must be clear and unambiguous
-- Wrong answers should be realistic alternatives (real studio names, real genre names, etc.)
-- Avoid trick questions or wordplay
-- Each question tests ONE specific fact
+QUESTION FORMAT REQUIREMENTS:
+- Questions must be clear and test ONE specific fact
+- All 4 options must be distinct and plausible
+- Wrong answers must NOT match any fact in the provided data
 
-STAR LEVEL GUIDELINES (what data to use):
-- Level 1-2: Type, episodes, year, genre, studio (basic facts anyone might know)
+STAR LEVELS:
+- Level 1-2: Type, year, genre, studio, episode count
 - Level 3-4: Main characters, themes, demographics, season
-- Level 5-6: Voice actors, directors, supporting characters  
-- Level 7-8: MAL score/rank ranges, specific staff roles, episode titles
-- Level 9-10: Japanese title, specific episode details, detailed production info
+- Level 5-6: Voice actors, directors, supporting characters
+- Level 7-8: MAL score/rank, staff roles, episode titles
+- Level 9-10: Japanese title, specific details
 
-BOSS QUESTIONS (isBossQuestion: true):
-- Exactly 1 boss question at level 5 (challenging but fair)
-- Exactly 1 boss question at level 10 (expert difficulty)
+BOSS QUESTIONS: Exactly 1 at level 5, exactly 1 at level 10`;
 
-OUTPUT FORMAT:
-Each question needs: questionText, options (array of 4 strings), correctAnswer (0-3 index), starLevel (1-10), isBossQuestion (boolean)`;
-
-  const userPrompt = `Generate exactly 50 quiz questions for the anime below. 
-Requirements:
-- Exactly 5 questions per star level (levels 1-10)
-- 1 boss question at level 5, 1 boss question at level 10
-- ALL answers must be verifiable from the data below
-- If you cannot find enough facts for a level, use variations of available facts
+  const userPrompt = `Generate exactly 50 quiz questions for this anime.
 
 ${animeContext}
 
-Return valid JSON:
+CRITICAL: For each question, you MUST include "correctAnswerText" which is the EXACT text of the correct answer. This will be validated.
+
+Return JSON:
 {
   "questions": [
     {
-      "questionText": "Clear question text?",
-      "options": ["Correct answer", "Wrong 1", "Wrong 2", "Wrong 3"],
+      "questionText": "In what year did Naruto first air?",
+      "options": ["2002", "2004", "2006", "2010"],
+      "correctAnswerText": "2002",
       "correctAnswer": 0,
       "starLevel": 1,
       "isBossQuestion": false
@@ -139,9 +176,10 @@ Return valid JSON:
   ]
 }
 
-IMPORTANT: 
-- The correctAnswer index must match where the correct answer is in the options array.
-- Verify each answer exists in the provided data before including the question.`;
+Requirements:
+- 5 questions per level (levels 1-10 = 50 total)
+- correctAnswerText must EXACTLY match options[correctAnswer]
+- All answers must come from the data above`;
 
   try {
     const response = await openai.chat.completions.create({
@@ -150,7 +188,7 @@ IMPORTANT:
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt }
       ],
-      temperature: 0.2,
+      temperature: 0.1,
       max_tokens: 8000,
       response_format: { type: "json_object" }
     });
@@ -162,34 +200,48 @@ IMPORTANT:
     }
 
     const parsed = JSON.parse(content);
-    const questions: AIGeneratedQuestion[] = parsed.questions || [];
+    const rawQuestions = parsed.questions || [];
+    const knownFacts = buildKnownFacts(animeData);
+    
+    console.log(`Processing ${rawQuestions.length} raw questions...`);
 
-    // Validate and clean questions
-    const validQuestions = questions.filter(q => 
-      q.questionText && 
-      Array.isArray(q.options) && 
-      q.options.length === 4 &&
-      q.options.every(opt => typeof opt === "string" && opt.length > 0) &&
-      typeof q.correctAnswer === "number" &&
-      q.correctAnswer >= 0 && 
-      q.correctAnswer <= 3 &&
-      typeof q.starLevel === "number" &&
-      q.starLevel >= 1 && 
-      q.starLevel <= 10
-    ).map(q => ({
-      questionText: q.questionText,
-      options: q.options,
-      correctAnswer: q.correctAnswer,
-      starLevel: q.starLevel,
-      isBossQuestion: q.isBossQuestion || false,
-      imageUrl: null
-    }));
+    // Validate and fix questions
+    const validQuestions: AIGeneratedQuestion[] = [];
+    
+    for (const q of rawQuestions) {
+      if (!q.questionText || !Array.isArray(q.options) || q.options.length !== 4) {
+        continue;
+      }
+      
+      // Validate correctAnswerText matches the index
+      let correctIndex = q.correctAnswer;
+      if (q.correctAnswerText) {
+        const textIndex = q.options.findIndex((opt: string) => 
+          opt.toLowerCase().trim() === q.correctAnswerText.toLowerCase().trim()
+        );
+        if (textIndex !== -1 && textIndex !== correctIndex) {
+          console.log(`Fixed index mismatch: "${q.correctAnswerText}" was at index ${correctIndex}, actually at ${textIndex}`);
+          correctIndex = textIndex;
+        }
+      }
+      
+      if (correctIndex < 0 || correctIndex > 3) continue;
+      if (q.starLevel < 1 || q.starLevel > 10) continue;
+      
+      validQuestions.push({
+        questionText: q.questionText,
+        options: q.options,
+        correctAnswer: correctIndex,
+        starLevel: q.starLevel,
+        isBossQuestion: q.isBossQuestion || false,
+        imageUrl: null
+      });
+    }
 
-    console.log(`Generated ${validQuestions.length} valid questions out of ${questions.length} total`);
+    console.log(`Validated ${validQuestions.length} questions`);
 
     // Validate minimum 50 questions
     if (validQuestions.length < 50) {
-      console.error(`AI generated only ${validQuestions.length} valid questions, need at least 50`);
       throw new Error(`Generated only ${validQuestions.length} questions, need at least 50. Please try again.`);
     }
 
@@ -197,24 +249,20 @@ IMPORTANT:
     for (let level = 1; level <= 10; level++) {
       const levelQuestions = validQuestions.filter(q => q.starLevel === level);
       if (levelQuestions.length < 5) {
-        console.error(`Star level ${level} has only ${levelQuestions.length} questions, need at least 5`);
         throw new Error(`Insufficient questions for level ${level}. Please try again.`);
       }
     }
 
-    // Validate exactly 1 boss question at levels 5 and 10
-    const level5Boss = validQuestions.filter(q => q.starLevel === 5 && q.isBossQuestion);
-    const level10Boss = validQuestions.filter(q => q.starLevel === 10 && q.isBossQuestion);
-    
-    if (level5Boss.length !== 1) {
-      console.error(`Level 5 has ${level5Boss.length} boss questions, need exactly 1`);
-      // Fix by ensuring exactly 1: mark first as boss, unmark others
-      const lvl5 = validQuestions.filter(q => q.starLevel === 5);
+    // Ensure exactly 1 boss question at levels 5 and 10
+    const lvl5 = validQuestions.filter(q => q.starLevel === 5);
+    const lvl5Boss = lvl5.filter(q => q.isBossQuestion);
+    if (lvl5Boss.length !== 1) {
       lvl5.forEach((q, i) => q.isBossQuestion = i === 0);
     }
-    if (level10Boss.length !== 1) {
-      console.error(`Level 10 has ${level10Boss.length} boss questions, need exactly 1`);
-      const lvl10 = validQuestions.filter(q => q.starLevel === 10);
+    
+    const lvl10 = validQuestions.filter(q => q.starLevel === 10);
+    const lvl10Boss = lvl10.filter(q => q.isBossQuestion);
+    if (lvl10Boss.length !== 1) {
       lvl10.forEach((q, i) => q.isBossQuestion = i === 0);
     }
 
