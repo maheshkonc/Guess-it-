@@ -137,7 +137,9 @@ RULES:
 2. Include "correctAnswerText" that exactly matches the correct option
 3. Wrong answers should be plausible (real character names from other anime, real VA names, etc.)
 4. Make at least 60% of questions about CHARACTERS
-5. No emojis`;
+5. No emojis
+6. CRITICAL: Every question must be UNIQUE - no duplicate or similar questions across ANY levels
+7. Each level should ask about DIFFERENT topics/characters/facts - never repeat the same question in different wording`;
 
   const userPrompt = `Generate 50 engaging quiz questions for "${title}".
 
@@ -233,16 +235,45 @@ REQUIREMENTS:
 
     console.log(`Validated ${validQuestions.length} questions`);
 
+    // Remove duplicate questions (same or very similar question text)
+    const seenQuestions = new Set<string>();
+    const deduplicatedQuestions = validQuestions.filter(q => {
+      // Normalize question text for comparison
+      const normalized = q.questionText.toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      // Check if we've seen a very similar question
+      if (seenQuestions.has(normalized)) {
+        console.log(`Removed duplicate question: "${q.questionText.substring(0, 50)}..."`);
+        return false;
+      }
+      
+      // Also check for questions with same correct answer about same topic
+      const key = `${q.options[q.correctAnswer]?.toLowerCase()}_${normalized.split(' ').slice(0, 5).join('_')}`;
+      if (seenQuestions.has(key)) {
+        console.log(`Removed similar question about same answer: "${q.questionText.substring(0, 50)}..."`);
+        return false;
+      }
+      
+      seenQuestions.add(normalized);
+      seenQuestions.add(key);
+      return true;
+    });
+
+    console.log(`After deduplication: ${deduplicatedQuestions.length} unique questions`);
+
     // If we don't have enough questions, log warning but continue
-    if (validQuestions.length < 50) {
-      console.warn(`Generated only ${validQuestions.length} questions, need at least 50`);
-      if (validQuestions.length < 30) {
-        throw new Error(`Generated only ${validQuestions.length} questions, need at least 30. Please try again.`);
+    if (deduplicatedQuestions.length < 50) {
+      console.warn(`Generated only ${deduplicatedQuestions.length} unique questions, need at least 50`);
+      if (deduplicatedQuestions.length < 30) {
+        throw new Error(`Generated only ${deduplicatedQuestions.length} questions, need at least 30. Please try again.`);
       }
     }
 
     // Ensure exactly 1 boss question at levels 5 and 10
-    const lvl5 = validQuestions.filter(q => q.starLevel === 5);
+    const lvl5 = deduplicatedQuestions.filter(q => q.starLevel === 5);
     if (lvl5.length > 0) {
       const lvl5Boss = lvl5.filter(q => q.isBossQuestion);
       if (lvl5Boss.length !== 1) {
@@ -250,7 +281,7 @@ REQUIREMENTS:
       }
     }
     
-    const lvl10 = validQuestions.filter(q => q.starLevel === 10);
+    const lvl10 = deduplicatedQuestions.filter(q => q.starLevel === 10);
     if (lvl10.length > 0) {
       const lvl10Boss = lvl10.filter(q => q.isBossQuestion);
       if (lvl10Boss.length !== 1) {
@@ -260,7 +291,7 @@ REQUIREMENTS:
 
     // Add character images to questions that mention characters
     const allCharacters = [...mainCharacters, ...supportingCharacters];
-    const questionsWithImages = validQuestions.map(q => {
+    const questionsWithImages = deduplicatedQuestions.map(q => {
       const mentionedChar = allCharacters.find(c => 
         q.questionText.toLowerCase().includes(c.character.name.toLowerCase()) ||
         q.options.some(opt => opt.toLowerCase().includes(c.character.name.toLowerCase()))
