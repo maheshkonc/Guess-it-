@@ -165,7 +165,18 @@ export default function Quiz() {
 
   const handleCelebrationClose = () => {
     setShowCelebration(false);
-    navigate("/");
+    // Start next level instead of going home
+    if (newLevel <= 10) {
+      setCurrentQuestionIndex(0);
+      setCorrectAnswers(0);
+      setQuizState("loading");
+      // Invalidate to fetch new questions for the new level
+      queryClient.invalidateQueries({ queryKey: ["/api/progress", showId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/questions", showId, newLevel] });
+    } else {
+      // Max level reached, go home
+      navigate("/");
+    }
   };
 
   const isLoading = authLoading || showLoading || questionsLoading;
@@ -298,6 +309,7 @@ export default function Quiz() {
         onClose={handleCelebrationClose}
         newLevel={newLevel}
         showTitle={show.title}
+        isMaxLevel={newLevel >= 10}
       />
     </div>
   );

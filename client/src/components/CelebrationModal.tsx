@@ -9,6 +9,7 @@ interface CelebrationModalProps {
   onClose: () => void;
   newLevel: number;
   showTitle: string;
+  isMaxLevel?: boolean;
 }
 
 function Confetti() {
@@ -60,6 +61,7 @@ export function CelebrationModal({
   onClose,
   newLevel,
   showTitle,
+  isMaxLevel = false,
 }: CelebrationModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -123,7 +125,7 @@ export function CelebrationModal({
             className="mt-8"
           >
             <Button onClick={onClose} size="lg" data-testid="button-continue">
-              Continue
+              {isMaxLevel ? "Complete!" : "Next Level"}
             </Button>
           </motion.div>
         </div>
