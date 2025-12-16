@@ -17,19 +17,19 @@ import MindReading from "@/pages/MindReading";
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
 
+  if (isLoading) {
+    return null;
+  }
+
   return (
     <Switch>
-      {isLoading || !isAuthenticated ? (
+      <Route path="/" component={Landing} />
+      <Route path="/leaderboard" component={Leaderboard} />
+      {isAuthenticated && (
         <>
-          <Route path="/" component={Landing} />
-          <Route path="/leaderboard" component={Leaderboard} />
-        </>
-      ) : (
-        <>
-          <Route path="/" component={Home} />
+          <Route path="/fan-quiz" component={Home} />
           <Route path="/quiz/:id" component={Quiz} />
           <Route path="/mind-reading" component={MindReading} />
-          <Route path="/leaderboard" component={Leaderboard} />
           <Route path="/profile" component={Profile} />
           <Route path="/friends" component={Friends} />
           <Route path="/admin" component={Admin} />

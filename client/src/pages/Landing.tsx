@@ -5,7 +5,7 @@ export default function Landing() {
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="text-center space-y-12">
         <motion.a
-          href="/api/login?redirect=/"
+          href="/api/login?redirect=/fan-quiz"
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}

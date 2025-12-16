@@ -24,7 +24,7 @@ export function Navbar({ user }: NavbarProps) {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 h-16 bg-background/80 backdrop-blur-md border-b">
       <div className="max-w-7xl mx-auto h-full px-4 sm:px-8 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2" data-testid="link-home">
+        <Link href="/fan-quiz" className="flex items-center gap-2" data-testid="link-home">
           <Gamepad2 className="w-7 h-7 text-primary" />
           <span className="font-display font-bold text-lg hidden sm:block">
             Fan Quiz
