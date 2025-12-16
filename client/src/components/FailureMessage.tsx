@@ -5,6 +5,8 @@ import { motion } from "framer-motion";
 
 interface FailureMessageProps {
   message?: string;
+  correctAnswers?: number;
+  totalQuestions?: number;
   onRetry: () => void;
   onGoHome: () => void;
 }
@@ -17,9 +19,11 @@ const encouragingMessages = [
   "No worries! Even experts get tripped up occasionally.",
 ];
 
-export function FailureMessage({ message, onRetry, onGoHome }: FailureMessageProps) {
+export function FailureMessage({ message, correctAnswers, totalQuestions, onRetry, onGoHome }: FailureMessageProps) {
   const displayMessage =
     message || encouragingMessages[Math.floor(Math.random() * encouragingMessages.length)];
+
+  const hasScore = correctAnswers !== undefined && totalQuestions !== undefined;
 
   return (
     <motion.div
@@ -43,8 +47,19 @@ export function FailureMessage({ message, onRetry, onGoHome }: FailureMessagePro
             className="font-display font-bold text-xl mb-4"
             data-testid="text-failure-title"
           >
-            Try Again!
+            Level Not Complete
           </h3>
+
+          {hasScore && (
+            <div className="mb-4" data-testid="text-score">
+              <p className="text-2xl font-bold text-foreground">
+                {correctAnswers} / {totalQuestions} correct
+              </p>
+              <p className="text-sm text-muted-foreground mt-1">
+                You need all {totalQuestions} correct to advance
+              </p>
+            </div>
+          )}
 
           <p
             className="text-muted-foreground mb-8"

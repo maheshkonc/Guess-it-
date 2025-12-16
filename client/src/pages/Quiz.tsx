@@ -126,11 +126,14 @@ export default function Quiz() {
   const handleAnswer = (isCorrect: boolean) => {
     submitAnswerMutation.mutate({ correct: isCorrect, questionIndex: currentQuestionIndex });
 
-    if (isCorrect) {
-      const newCorrect = correctAnswers + 1;
-      setCorrectAnswers(newCorrect);
+    const newCorrect = isCorrect ? correctAnswers + 1 : correctAnswers;
+    setCorrectAnswers(newCorrect);
 
-      if (questions && currentQuestionIndex === questions.length - 1) {
+    // Check if this is the last question
+    if (questions && currentQuestionIndex === questions.length - 1) {
+      // Quiz complete - check if all answers were correct
+      if (newCorrect === questions.length) {
+        // All correct - level up!
         if (currentStarLevel < 10) {
           levelUpMutation.mutate();
         } else {
@@ -138,12 +141,14 @@ export default function Quiz() {
         }
         setQuizState("success");
       } else {
-        setTimeout(() => {
-          setCurrentQuestionIndex((prev) => prev + 1);
-        }, 500);
+        // Not all correct - show failure with score
+        setQuizState("failed");
       }
     } else {
-      setQuizState("failed");
+      // Move to next question after a short delay
+      setTimeout(() => {
+        setCurrentQuestionIndex((prev) => prev + 1);
+      }, 500);
     }
   };
 
@@ -272,7 +277,12 @@ export default function Quiz() {
           )}
 
           {quizState === "failed" && (
-            <FailureMessage onRetry={handleRetry} onGoHome={handleGoHome} />
+            <FailureMessage 
+              correctAnswers={correctAnswers}
+              totalQuestions={questions?.length || 5}
+              onRetry={handleRetry} 
+              onGoHome={handleGoHome} 
+            />
           )}
 
           {quizState === "success" && !showCelebration && (
