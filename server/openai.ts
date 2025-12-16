@@ -134,13 +134,14 @@ Return valid JSON:
       "options": ["Correct answer", "Wrong 1", "Wrong 2", "Wrong 3"],
       "correctAnswer": 0,
       "starLevel": 1,
-      "isBossQuestion": false,
-      "source": "Brief note of which data field this comes from"
+      "isBossQuestion": false
     }
   ]
 }
 
-IMPORTANT: The correctAnswer index must match where the correct answer is in the options array.`;
+IMPORTANT: 
+- The correctAnswer index must match where the correct answer is in the options array.
+- Verify each answer exists in the provided data before including the question.`;
 
   try {
     const response = await openai.chat.completions.create({
@@ -201,12 +202,20 @@ IMPORTANT: The correctAnswer index must match where the correct answer is in the
       }
     }
 
-    // Validate boss questions at levels 5 and 10
+    // Validate exactly 1 boss question at levels 5 and 10
     const level5Boss = validQuestions.filter(q => q.starLevel === 5 && q.isBossQuestion);
     const level10Boss = validQuestions.filter(q => q.starLevel === 10 && q.isBossQuestion);
-    if (level5Boss.length === 0 || level10Boss.length === 0) {
-      console.error("Missing boss questions at levels 5 or 10");
-      throw new Error("Missing boss questions at required levels. Please try again.");
+    
+    if (level5Boss.length !== 1) {
+      console.error(`Level 5 has ${level5Boss.length} boss questions, need exactly 1`);
+      // Fix by ensuring exactly 1: mark first as boss, unmark others
+      const lvl5 = validQuestions.filter(q => q.starLevel === 5);
+      lvl5.forEach((q, i) => q.isBossQuestion = i === 0);
+    }
+    if (level10Boss.length !== 1) {
+      console.error(`Level 10 has ${level10Boss.length} boss questions, need exactly 1`);
+      const lvl10 = validQuestions.filter(q => q.starLevel === 10);
+      lvl10.forEach((q, i) => q.isBossQuestion = i === 0);
     }
 
     // Add character images to relevant questions
