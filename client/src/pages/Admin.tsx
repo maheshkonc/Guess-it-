@@ -27,7 +27,11 @@ import {
   Shield,
   ShieldCheck,
   Save,
-  X
+  X,
+  Search,
+  Sparkles,
+  Link as LinkIcon,
+  Loader2
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Show, Question, User, Badge as BadgeType } from "@shared/schema";
@@ -149,10 +153,23 @@ export default function Admin() {
   );
 }
 
+interface JikanAnime {
+  mal_id: number;
+  title: string;
+  title_english: string | null;
+  images: { jpg: { image_url: string; large_image_url: string } };
+  score: number | null;
+  year: number | null;
+}
+
 function ShowsManager() {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingShow, setEditingShow] = useState<Show | null>(null);
+  const [malDialogShow, setMalDialogShow] = useState<Show | null>(null);
+  const [malSearchQuery, setMalSearchQuery] = useState("");
+  const [malSearchResults, setMalSearchResults] = useState<JikanAnime[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
     category: "anime",
@@ -202,6 +219,56 @@ function ShowsManager() {
       toast({ title: "Failed to delete show", variant: "destructive" });
     },
   });
+
+  const linkMalMutation = useMutation({
+    mutationFn: ({ showId, malId }: { showId: number; malId: number }) =>
+      apiRequest("POST", `/api/admin/shows/${showId}/link-mal`, { malId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shows"] });
+      setMalDialogShow(null);
+      setMalSearchResults([]);
+      setMalSearchQuery("");
+      toast({ title: "Linked to MyAnimeList successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to link to MyAnimeList", variant: "destructive" });
+    },
+  });
+
+  const generateQuestionsMutation = useMutation({
+    mutationFn: (showId: number) =>
+      apiRequest("POST", `/api/admin/shows/${showId}/generate-questions`),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shows"] });
+      toast({ 
+        title: "Questions generated successfully", 
+        description: `Created ${data.generatedCount} questions from MAL data` 
+      });
+    },
+    onError: (error: any) => {
+      toast({ 
+        title: "Failed to generate questions", 
+        description: error?.message || "Please try again",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleMalSearch = async () => {
+    if (!malSearchQuery.trim()) return;
+    setIsSearching(true);
+    try {
+      const response = await fetch(`/api/jikan/search?q=${encodeURIComponent(malSearchQuery)}`);
+      if (response.ok) {
+        const results = await response.json();
+        setMalSearchResults(results);
+      }
+    } catch (error) {
+      toast({ title: "Search failed", variant: "destructive" });
+    } finally {
+      setIsSearching(false);
+    }
+  };
 
   const resetForm = () => {
     setFormData({ title: "", category: "anime", description: "", imageUrl: "" });
@@ -333,17 +400,60 @@ function ShowsManager() {
                 )}
                 <div className="min-w-0">
                   <h3 className="font-semibold truncate">{show.title}</h3>
-                  <div className="flex items-center gap-2 mt-1">
+                  <div className="flex items-center gap-2 mt-1 flex-wrap">
                     <Badge variant="secondary" className="capitalize">
                       {show.category.replace("_", " ")}
                     </Badge>
                     <span className="text-sm text-muted-foreground">
                       {show.totalQuestions || 0} questions
                     </span>
+                    {show.category === "anime" && (
+                      show.malId ? (
+                        <Badge variant="outline" className="text-green-600 border-green-600">
+                          MAL: {show.malId}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-amber-600 border-amber-600">
+                          No MAL Link
+                        </Badge>
+                      )
+                    )}
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
+                {show.category === "anime" && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setMalDialogShow(show);
+                        setMalSearchQuery(show.title);
+                      }}
+                      data-testid={`button-link-mal-${show.id}`}
+                    >
+                      <LinkIcon className="w-4 h-4 mr-1" />
+                      Link MAL
+                    </Button>
+                    {show.malId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => generateQuestionsMutation.mutate(show.id)}
+                        disabled={generateQuestionsMutation.isPending}
+                        data-testid={`button-generate-questions-${show.id}`}
+                      >
+                        {generateQuestionsMutation.isPending ? (
+                          <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-4 h-4 mr-1" />
+                        )}
+                        Generate Q's
+                      </Button>
+                    )}
+                  </>
+                )}
                 <Button
                   size="icon"
                   variant="ghost"
@@ -366,6 +476,95 @@ function ShowsManager() {
           </Card>
         ))}
       </div>
+
+      {/* MAL Linking Dialog */}
+      <Dialog open={!!malDialogShow} onOpenChange={(open) => {
+        if (!open) {
+          setMalDialogShow(null);
+          setMalSearchResults([]);
+          setMalSearchQuery("");
+        }
+      }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Link to MyAnimeList</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex gap-2">
+              <Input
+                value={malSearchQuery}
+                onChange={(e) => setMalSearchQuery(e.target.value)}
+                placeholder="Search anime on MyAnimeList..."
+                onKeyDown={(e) => e.key === "Enter" && handleMalSearch()}
+                data-testid="input-mal-search"
+              />
+              <Button 
+                onClick={handleMalSearch} 
+                disabled={isSearching}
+                data-testid="button-mal-search"
+              >
+                {isSearching ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+              </Button>
+            </div>
+            
+            {malSearchResults.length > 0 && (
+              <div className="max-h-80 overflow-y-auto space-y-2">
+                {malSearchResults.map((anime) => (
+                  <div
+                    key={anime.mal_id}
+                    className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover-elevate cursor-pointer"
+                    onClick={() => {
+                      if (malDialogShow) {
+                        linkMalMutation.mutate({ 
+                          showId: malDialogShow.id, 
+                          malId: anime.mal_id 
+                        });
+                      }
+                    }}
+                    data-testid={`mal-result-${anime.mal_id}`}
+                  >
+                    <img
+                      src={anime.images.jpg.image_url}
+                      alt={anime.title}
+                      className="w-12 h-16 object-cover rounded"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">
+                        {anime.title_english || anime.title}
+                      </p>
+                      <p className="text-sm text-muted-foreground truncate">
+                        {anime.title}
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="outline">MAL ID: {anime.mal_id}</Badge>
+                        {anime.score && (
+                          <Badge variant="secondary">Score: {anime.score}</Badge>
+                        )}
+                        {anime.year && (
+                          <span className="text-xs text-muted-foreground">{anime.year}</span>
+                        )}
+                      </div>
+                    </div>
+                    {linkMalMutation.isPending && (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            {malSearchResults.length === 0 && !isSearching && (
+              <p className="text-center text-muted-foreground py-8">
+                Search for an anime to link it to this show
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

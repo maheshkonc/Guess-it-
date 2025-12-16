@@ -6,22 +6,25 @@ const sampleShows = [
     title: "Attack on Titan",
     category: "anime",
     description: "Humanity's last stand against giant humanoid creatures called Titans.",
-    imageUrl: "https://images.unsplash.com/photo-1578632767115-351597cf2477?w=400",
+    imageUrl: "https://cdn.myanimelist.net/images/anime/10/47347l.jpg",
     totalQuestions: 15,
+    malId: 16498, // Shingeki no Kyojin MAL ID
   },
   {
     title: "Naruto",
     category: "anime",
     description: "Follow Naruto Uzumaki on his journey to become the greatest ninja.",
-    imageUrl: "https://images.unsplash.com/photo-1601850494422-3cf14624b0b3?w=400",
+    imageUrl: "https://cdn.myanimelist.net/images/anime/13/17405l.jpg",
     totalQuestions: 15,
+    malId: 20, // Naruto MAL ID
   },
   {
     title: "One Piece",
     category: "anime",
     description: "Luffy and his crew search for the ultimate treasure, the One Piece.",
-    imageUrl: "https://images.unsplash.com/photo-1618336753974-aae8e04506aa?w=400",
+    imageUrl: "https://cdn.myanimelist.net/images/anime/6/73245l.jpg",
     totalQuestions: 15,
+    malId: 21, // One Piece MAL ID
   },
   {
     title: "Breaking Bad",
@@ -29,6 +32,7 @@ const sampleShows = [
     description: "A high school chemistry teacher turned methamphetamine manufacturer.",
     imageUrl: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=400",
     totalQuestions: 15,
+    malId: null,
   },
   {
     title: "Game of Thrones",
@@ -36,6 +40,7 @@ const sampleShows = [
     description: "Noble families fight for control of the Iron Throne.",
     imageUrl: "https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=400",
     totalQuestions: 15,
+    malId: null,
   },
   {
     title: "Stranger Things",
@@ -43,6 +48,7 @@ const sampleShows = [
     description: "A group of kids uncover supernatural mysteries in their small town.",
     imageUrl: "https://images.unsplash.com/photo-1534447677768-be436bb09401?w=400",
     totalQuestions: 15,
+    malId: null,
   },
   {
     title: "The Dark Knight",
@@ -50,6 +56,7 @@ const sampleShows = [
     description: "Batman faces the Joker in this iconic superhero thriller.",
     imageUrl: "https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?w=400",
     totalQuestions: 15,
+    malId: null,
   },
   {
     title: "Inception",
@@ -57,6 +64,7 @@ const sampleShows = [
     description: "A thief who steals secrets through dream-sharing technology.",
     imageUrl: "https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=400",
     totalQuestions: 15,
+    malId: null,
   },
   {
     title: "The Matrix",
@@ -64,6 +72,7 @@ const sampleShows = [
     description: "A computer hacker discovers the true nature of reality.",
     imageUrl: "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=400",
     totalQuestions: 15,
+    malId: null,
   },
 ];
 

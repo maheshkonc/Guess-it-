@@ -50,6 +50,7 @@ export interface IStorage {
   createQuestion(question: InsertQuestion): Promise<Question>;
   updateQuestion(id: number, data: Partial<Question>): Promise<Question | undefined>;
   deleteQuestion(id: number): Promise<boolean>;
+  deleteQuestionsByShow(showId: number): Promise<number>;
   getQuestionCountByShow(showId: number): Promise<number>;
 
   getUserProgress(userId: string): Promise<UserProgress[]>;
@@ -215,6 +216,11 @@ export class DatabaseStorage implements IStorage {
   async deleteQuestion(id: number): Promise<boolean> {
     const result = await db.delete(questions).where(eq(questions.id, id)).returning();
     return result.length > 0;
+  }
+
+  async deleteQuestionsByShow(showId: number): Promise<number> {
+    const result = await db.delete(questions).where(eq(questions.showId, showId)).returning();
+    return result.length;
   }
 
   async getQuestionCountByShow(showId: number): Promise<number> {

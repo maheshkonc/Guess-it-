@@ -4,6 +4,7 @@ import { z } from "zod";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertShowSchema, insertQuestionSchema, insertBadgeSchema } from "@shared/schema";
+import { searchAnime, generateAnimeQuestions, getAnimeById } from "./jikan";
 
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
   if (!req.user?.claims?.sub) {
@@ -592,6 +593,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting badge:", error);
       res.status(500).json({ message: "Failed to delete badge" });
+    }
+  });
+
+  // Jikan API endpoints for anime data
+  app.get("/api/jikan/search", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.status(400).json({ message: "Search query required" });
+      }
+      const results = await searchAnime(query, 10);
+      res.json(results);
+    } catch (error) {
+      console.error("Error searching anime:", error);
+      res.status(500).json({ message: "Failed to search anime" });
+    }
+  });
+
+  app.post("/api/admin/shows/:id/generate-questions", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const showId = parseInt(req.params.id);
+      if (isNaN(showId)) {
+        return res.status(400).json({ message: "Invalid show ID" });
+      }
+
+      const show = await storage.getShow(showId);
+      if (!show) {
+        return res.status(404).json({ message: "Show not found" });
+      }
+
+      if (!show.malId) {
+        return res.status(400).json({ message: "Show has no MyAnimeList ID. Please set the MAL ID first." });
+      }
+
+      if (show.category !== "anime") {
+        return res.status(400).json({ message: "Question generation is only available for anime shows" });
+      }
+
+      // Generate questions from Jikan API
+      const generatedQuestions = await generateAnimeQuestions(show.malId);
+      
+      if (generatedQuestions.length === 0) {
+        return res.status(500).json({ message: "Failed to generate questions from MAL data" });
+      }
+
+      // Delete existing questions for this show
+      const deletedCount = await storage.deleteQuestionsByShow(showId);
+      console.log(`Deleted ${deletedCount} existing questions for show ${showId}`);
+
+      // Insert new questions
+      for (const q of generatedQuestions) {
+        await storage.createQuestion({
+          showId,
+          starLevel: q.starLevel,
+          questionText: q.questionText,
+          options: q.options,
+          correctAnswer: q.correctAnswer,
+          isBossQuestion: q.isBossQuestion,
+          imageUrl: q.imageUrl,
+        });
+      }
+
+      // Update show's total questions
+      await storage.updateShow(showId, { totalQuestions: generatedQuestions.length });
+
+      res.json({ 
+        success: true, 
+        deletedCount,
+        generatedCount: generatedQuestions.length,
+        questions: generatedQuestions 
+      });
+    } catch (error) {
+      console.error("Error generating questions:", error);
+      res.status(500).json({ message: "Failed to generate questions" });
+    }
+  });
+
+  app.post("/api/admin/shows/:id/link-mal", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const showId = parseInt(req.params.id);
+      const { malId } = req.body;
+
+      if (isNaN(showId)) {
+        return res.status(400).json({ message: "Invalid show ID" });
+      }
+
+      if (!malId || typeof malId !== "number") {
+        return res.status(400).json({ message: "Valid MAL ID required" });
+      }
+
+      const show = await storage.getShow(showId);
+      if (!show) {
+        return res.status(404).json({ message: "Show not found" });
+      }
+
+      // Fetch anime data from Jikan to get image and description
+      const animeData = await getAnimeById(malId);
+      
+      const updateData: any = { malId };
+      
+      if (animeData) {
+        if (animeData.images?.jpg?.large_image_url) {
+          updateData.imageUrl = animeData.images.jpg.large_image_url;
+        }
+        if (animeData.synopsis) {
+          updateData.description = animeData.synopsis;
+        }
+      }
+
+      const updated = await storage.updateShow(showId, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error linking MAL:", error);
+      res.status(500).json({ message: "Failed to link MAL" });
     }
   });
 
