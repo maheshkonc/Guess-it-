@@ -2,13 +2,44 @@
 
 ## Design Approach
 
+**Fantasy Dreamscape Theme** inspired by anime landscape artwork featuring:
+- **Color Palette**: Soft purples (lavender mountains), teal/cyan (sky and water), dreamy pastels
+- **Mood**: Ethereal, magical, inviting - like stepping into an anime world
+- **Visual Language**: Soft gradients, gentle contrasts, fantasy-inspired elements
+
 **Reference-Based Design** drawing inspiration from gamification leaders:
 - **Duolingo**: Progressive difficulty visualization, celebration moments, streak mechanics
 - **Kahoot**: Energetic quiz presentation, instant feedback, countdown timers
 - **Netflix/Crunchyroll**: Content card grids, search/filter patterns, media-rich browsing
 - **Steam**: Achievement badges, level systems, competitive leaderboards
 
-**Core Principle**: Create an energetic, reward-focused experience that makes learning feel like playing.
+**Core Principle**: Create an ethereal, reward-focused experience that immerses users in a fantasy anime world.
+
+---
+
+## Color Palette
+
+**Light Mode**:
+- Background: Soft teal-gray (#e0eaec)
+- Cards: Light lavender (#f0eef5)
+- Primary: Purple (#9b78b1) - buttons, links, accents
+- Secondary: Soft teal (#c0d8dc)
+- Muted: Light teal (#d8e4e6)
+- Accent: Cyan-teal (#b0d4d8)
+
+**Dark Mode**:
+- Background: Deep teal (#1e3a3f)
+- Cards: Deep purple (#2d2640)
+- Primary: Soft purple (#b68fd4) - buttons, links, accents  
+- Secondary: Teal (#3a5a60)
+- Muted: Dark teal (#2a4448)
+- Accent: Teal (#3d6068)
+
+**Usage Guidelines**:
+- Purple for primary actions, stars, achievements
+- Teal/cyan for backgrounds, secondary elements
+- White text on primary buttons
+- Soft contrasts throughout for dreamy feel
 
 ---
 
