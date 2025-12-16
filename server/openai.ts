@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import type { JikanAnime, JikanCharacter, JikanStaff, JikanEpisode } from "./jikan";
+import { searchAnimeInfo } from "./perplexity";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -27,6 +28,15 @@ export async function generateAIQuizQuestions(
 ): Promise<AIGeneratedQuestion[]> {
   const { anime, characters, staff, episodes } = animeData;
   const title = anime.title_english || anime.title;
+  
+  // Fetch enhanced context from Perplexity for more accurate info
+  console.log(`Fetching enhanced anime info from Perplexity for "${title}"...`);
+  const perplexityData = await searchAnimeInfo(title);
+  const enhancedContext = perplexityData.content ? `
+=== ENHANCED ANIME RESEARCH (from web search) ===
+${perplexityData.content}
+=== END ENHANCED RESEARCH ===
+` : "";
   
   const mainCharacters = characters.filter(c => c.role === "Main").slice(0, 20);
   const supportingCharacters = characters.filter(c => c.role === "Supporting").slice(0, 30);
@@ -132,6 +142,8 @@ RULES:
   const userPrompt = `Generate 50 engaging quiz questions for "${title}".
 
 ${animeContext}
+
+${enhancedContext}
 
 Create questions that fans would love! Focus on:
 - Character names and who they are (30+ questions should involve characters)
