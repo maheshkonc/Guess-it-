@@ -352,9 +352,11 @@ Rules for questions:
 - Don't repeat questions that were already asked
 - Questions should be fun and engaging
 - Progress from general to specific questions
+- NEVER include specific examples in your questions (e.g., don't say "like a dog or cat", "such as an elephant", "for example a lion")
+- Questions must be abstract and not give hints about possible answers
 - For characters: start with media type, then franchise, then specific traits
-- For animals: start with habitat, size, then specific features
-- For objects: start with usage, location, then physical properties
+- For animals: ask about categories (mammal, reptile, etc.), size, habitat, diet - but never name specific animals
+- For objects: start with usage, location, then physical properties - but never name specific objects
 
 Respond in JSON format:
 {
