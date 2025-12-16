@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, Filter, Star, Gamepad2 } from "lucide-react";
 import type { Show, UserProgress } from "@shared/schema";
+import fantasyBg from "@assets/image_1765898623704.png";
 
 const categories = [
   { value: "all", label: "All Shows" },
@@ -54,10 +55,21 @@ export default function Home() {
     progressData?.reduce((sum, p) => sum + (p.currentStarLevel || 0), 0) || 0;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background relative">
+      <div 
+        className="fixed inset-0 z-0 opacity-15 dark:opacity-10"
+        style={{
+          backgroundImage: `url(${fantasyBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center bottom',
+          backgroundRepeat: 'no-repeat',
+        }}
+      />
+      <div className="fixed inset-0 z-0 bg-gradient-to-b from-background/80 via-background/60 to-background" />
+      
       <Navbar user={user} />
 
-      <main className="pt-24 pb-16 px-4 sm:px-8">
+      <main className="pt-24 pb-16 px-4 sm:px-8 relative z-10">
         <div className="max-w-7xl mx-auto">
           <div className="mb-12">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-2">
