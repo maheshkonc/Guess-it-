@@ -4,26 +4,95 @@
 
 const JIKAN_BASE_URL = "https://api.jikan.moe/v4";
 
-// Rate limiting helper
-let lastRequestTime = 0;
-const MIN_REQUEST_INTERVAL = 400; // 400ms between requests to stay under 3/sec
+// Token bucket rate limiter with rolling window for minute limit
+class RateLimiter {
+  private lastRequestTime = 0;
+  private requestsInLastMinute: number[] = [];
+  private readonly MIN_INTERVAL = 1100; // ~1.1s between requests (safe under 3/sec)
+  private readonly MAX_PER_MINUTE = 50; // Stay safely under 60/min
+  private readonly MINUTE_MS = 60000;
+  private queue: Array<{ resolve: () => void }> = [];
+  private processing = false;
 
-async function rateLimitedFetch(url: string): Promise<any> {
-  const now = Date.now();
-  const timeSinceLastRequest = now - lastRequestTime;
-  
-  if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
-    await new Promise(resolve => setTimeout(resolve, MIN_REQUEST_INTERVAL - timeSinceLastRequest));
+  async acquire(): Promise<void> {
+    return new Promise((resolve) => {
+      this.queue.push({ resolve });
+      this.processQueue();
+    });
   }
-  
-  lastRequestTime = Date.now();
-  
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Jikan API error: ${response.status} ${response.statusText}`);
+
+  private async processQueue(): Promise<void> {
+    if (this.processing || this.queue.length === 0) return;
+    this.processing = true;
+
+    while (this.queue.length > 0) {
+      // Clean old timestamps from the rolling window
+      const now = Date.now();
+      this.requestsInLastMinute = this.requestsInLastMinute.filter(
+        t => now - t < this.MINUTE_MS
+      );
+
+      // Check minute limit
+      if (this.requestsInLastMinute.length >= this.MAX_PER_MINUTE) {
+        const oldestRequest = this.requestsInLastMinute[0];
+        const waitTime = this.MINUTE_MS - (now - oldestRequest) + 100;
+        await this.sleep(waitTime);
+        continue;
+      }
+
+      // Check per-second limit
+      const timeSinceLast = now - this.lastRequestTime;
+      if (timeSinceLast < this.MIN_INTERVAL) {
+        await this.sleep(this.MIN_INTERVAL - timeSinceLast + Math.random() * 100);
+        continue;
+      }
+
+      // Ready to proceed
+      this.lastRequestTime = Date.now();
+      this.requestsInLastMinute.push(this.lastRequestTime);
+      const next = this.queue.shift();
+      if (next) next.resolve();
+    }
+
+    this.processing = false;
   }
+
+  private sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+}
+
+const rateLimiter = new RateLimiter();
+
+async function rateLimitedFetch(url: string, retries = 2): Promise<any> {
+  await rateLimiter.acquire();
   
-  return response.json();
+  try {
+    const response = await fetch(url);
+    
+    if (response.status === 429) {
+      // Rate limited - wait and retry
+      if (retries > 0) {
+        const retryAfter = parseInt(response.headers.get("Retry-After") || "5", 10);
+        await new Promise(resolve => setTimeout(resolve, (retryAfter + 2) * 1000));
+        return rateLimitedFetch(url, retries - 1);
+      }
+      throw new Error("Rate limited by Jikan API. Please try again later.");
+    }
+    
+    if (!response.ok) {
+      throw new Error(`Jikan API error: ${response.status} ${response.statusText}`);
+    }
+    
+    return response.json();
+  } catch (error: any) {
+    if (error.message.includes("Rate limited") || retries === 0) {
+      throw error;
+    }
+    // Network error - retry once
+    await new Promise(resolve => setTimeout(resolve, 2000));
+    return rateLimitedFetch(url, retries - 1);
+  }
 }
 
 export interface JikanAnime {
@@ -188,18 +257,17 @@ function shuffleWithCorrect<T>(correct: T, wrongs: T[]): { options: T[]; correct
 export async function generateAnimeQuestions(malId: number): Promise<GeneratedQuestion[]> {
   const questions: GeneratedQuestion[] = [];
   
-  // Fetch all necessary data
-  const [anime, characters, staff, episodes] = await Promise.all([
-    getAnimeById(malId),
-    getAnimeCharacters(malId),
-    getAnimeStaff(malId),
-    getAnimeEpisodes(malId)
-  ]);
-  
+  // Fetch data sequentially to respect rate limits
+  // Each call goes through the rate limiter queue
+  const anime = await getAnimeById(malId);
   if (!anime) {
     console.error(`Could not fetch anime data for MAL ID ${malId}`);
     return [];
   }
+  
+  const characters = await getAnimeCharacters(malId);
+  const staff = await getAnimeStaff(malId);
+  const episodes = await getAnimeEpisodes(malId);
   
   const title = anime.title_english || anime.title;
   const mainCharacters = characters.filter(c => c.role === "Main").slice(0, 10);
