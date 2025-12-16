@@ -1,20 +1,26 @@
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
+import landingBg from "@assets/image_1765903992679.png";
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center space-y-12">
+    <div 
+      className="min-h-screen flex items-center justify-center bg-cover bg-center bg-no-repeat relative"
+      style={{ backgroundImage: `url(${landingBg})` }}
+    >
+      <div className="absolute inset-0 bg-black/30" />
+      
+      <div className="relative z-10 text-center space-y-8">
         {isAuthenticated ? (
           <Link href="/fan-quiz">
             <motion.span
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4 }}
-              className="block font-display font-bold text-3xl sm:text-4xl hover:text-primary transition-colors cursor-pointer"
+              className="block font-display font-bold text-3xl sm:text-4xl text-white hover:text-white/80 transition-colors cursor-pointer drop-shadow-lg"
               data-testid="link-fan-quiz"
             >
               Fan Quiz
@@ -26,7 +32,7 @@ export default function Landing() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="block font-display font-bold text-3xl sm:text-4xl hover:text-primary transition-colors cursor-pointer"
+            className="block font-display font-bold text-3xl sm:text-4xl text-white hover:text-white/80 transition-colors cursor-pointer drop-shadow-lg"
             data-testid="link-fan-quiz"
           >
             Fan Quiz
@@ -39,7 +45,7 @@ export default function Landing() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, delay: 0.1 }}
-              className="block font-display font-bold text-3xl sm:text-4xl hover:text-primary transition-colors cursor-pointer"
+              className="block font-display font-bold text-3xl sm:text-4xl text-white hover:text-white/80 transition-colors cursor-pointer drop-shadow-lg"
               data-testid="link-mind-reading"
             >
               Mind Reading
@@ -51,7 +57,7 @@ export default function Landing() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4, delay: 0.1 }}
-            className="block font-display font-bold text-3xl sm:text-4xl hover:text-primary transition-colors cursor-pointer"
+            className="block font-display font-bold text-3xl sm:text-4xl text-white hover:text-white/80 transition-colors cursor-pointer drop-shadow-lg"
             data-testid="link-mind-reading"
           >
             Mind Reading
