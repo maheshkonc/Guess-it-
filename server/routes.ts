@@ -165,26 +165,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/quiz/complete", isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { showId, level, correctAnswers, totalQuestions, passed } = req.body;
+      const { showId, starLevel, level, correctAnswers = 5, totalQuestions = 5, passed } = req.body;
+      
+      // Support both field names: starLevel (frontend) and level (legacy)
+      const currentLevel = parseInt(starLevel || level, 10);
+      const parsedShowId = parseInt(showId, 10);
+      
+      if (isNaN(currentLevel) || isNaN(parsedShowId)) {
+        return res.status(400).json({ message: "Invalid showId or level" });
+      }
 
       if (passed) {
-        const currentProgress = await storage.getUserProgressForShow(userId, showId);
-        const newLevel = Math.min(level + 1, 10);
+        const currentProgress = await storage.getUserProgressForShow(userId, parsedShowId);
+        const newLevel = Math.min(currentLevel + 1, 10);
 
         if (currentProgress) {
-          await storage.updateUserProgress(userId, showId, {
+          await storage.updateUserProgress(userId, parsedShowId, {
             currentStarLevel: newLevel,
             questionsAnsweredCorrectly:
               (currentProgress.questionsAnsweredCorrectly || 0) + correctAnswers,
-            bossDefeated: level === 10 ? true : currentProgress.bossDefeated,
+            bossDefeated: currentLevel === 10 ? true : currentProgress.bossDefeated,
           });
         } else {
           await storage.createUserProgress({
             userId,
-            showId,
+            showId: parsedShowId,
             currentStarLevel: newLevel,
             questionsAnsweredCorrectly: correctAnswers,
-            bossDefeated: level === 10,
+            bossDefeated: currentLevel === 10,
           });
         }
 
@@ -195,19 +203,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         );
         await storage.updateUserTotalStars(userId, totalStars);
 
-        const show = await storage.getShow(showId);
+        const show = await storage.getShow(parsedShowId);
         await storage.createActivity({
           userId,
           type: "level_up",
-          showId,
+          showId: parsedShowId,
           starLevel: newLevel,
           message: `Reached level ${newLevel} in ${show?.title || "a show"}!`,
         });
 
-        await checkAndAwardBadges(userId, showId, newLevel, totalStars);
+        await checkAndAwardBadges(userId, parsedShowId, newLevel, totalStars);
+        
+        return res.json({ success: true, passed, newLevel });
       }
 
-      res.json({ success: true, passed });
+      res.json({ success: true, passed, newLevel: currentLevel });
     } catch (error) {
       console.error("Error completing quiz:", error);
       res.status(500).json({ message: "Failed to complete quiz" });
