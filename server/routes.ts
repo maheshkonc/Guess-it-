@@ -4,7 +4,8 @@ import { z } from "zod";
 import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertShowSchema, insertQuestionSchema, insertBadgeSchema } from "@shared/schema";
-import { searchAnime, generateAnimeQuestions, getAnimeById } from "./jikan";
+import { searchAnime, getAnimeById, getAnimeCharacters, getAnimeStaff, getAnimeEpisodes } from "./jikan";
+import { generateAIQuizQuestions } from "./openai";
 
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
   if (!req.user?.claims?.sub) {
@@ -631,11 +632,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Question generation is only available for anime shows" });
       }
 
-      // Generate questions from Jikan API
-      const generatedQuestions = await generateAnimeQuestions(show.malId);
+      // Fetch anime data from Jikan API
+      console.log(`Fetching anime data for MAL ID ${show.malId}...`);
+      const anime = await getAnimeById(show.malId);
+      if (!anime) {
+        return res.status(500).json({ message: "Failed to fetch anime data from MyAnimeList" });
+      }
+      
+      const characters = await getAnimeCharacters(show.malId);
+      const staff = await getAnimeStaff(show.malId);
+      const episodes = await getAnimeEpisodes(show.malId);
+      
+      // Generate AI-powered questions
+      console.log(`Generating AI questions for "${anime.title}"...`);
+      const generatedQuestions = await generateAIQuizQuestions({
+        anime,
+        characters,
+        staff,
+        episodes
+      });
       
       if (generatedQuestions.length === 0) {
-        return res.status(500).json({ message: "Failed to generate questions from MAL data" });
+        return res.status(500).json({ message: "Failed to generate questions. Please try again." });
       }
 
       // Delete existing questions for this show
