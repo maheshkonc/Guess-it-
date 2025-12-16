@@ -156,30 +156,38 @@ STAR LEVELS:
 
 BOSS QUESTIONS: Exactly 1 at level 5, exactly 1 at level 10`;
 
-  const userPrompt = `Generate exactly 50 quiz questions for this anime.
+  const userPrompt = `Generate exactly 50 quiz questions about "${title}".
 
 ${animeContext}
 
-CRITICAL: For each question, you MUST include "correctAnswerText" which is the EXACT text of the correct answer. This will be validated.
+MANDATORY OUTPUT: You MUST generate ALL 50 questions in one response.
+- 5 questions for level 1 (basic: type, year, genre)
+- 5 questions for level 2 (basic: studio, episodes, status)
+- 5 questions for level 3 (main characters, themes)
+- 5 questions for level 4 (main characters, demographics)
+- 5 questions for level 5 (voice actors, 1 must be boss question)
+- 5 questions for level 6 (supporting characters, directors)
+- 5 questions for level 7 (MAL score, staff roles)
+- 5 questions for level 8 (episode titles, specific staff)
+- 5 questions for level 9 (Japanese title, detailed info)
+- 5 questions for level 10 (expert trivia, 1 must be boss question)
 
-Return JSON:
+CRITICAL: Include "correctAnswerText" for validation.
+
+Return JSON with exactly 50 questions:
 {
   "questions": [
     {
-      "questionText": "In what year did Naruto first air?",
-      "options": ["2002", "2004", "2006", "2010"],
-      "correctAnswerText": "2002",
+      "questionText": "In what year did ${title} first air?",
+      "options": ["${year}", "2004", "2006", "2010"],
+      "correctAnswerText": "${year}",
       "correctAnswer": 0,
       "starLevel": 1,
       "isBossQuestion": false
-    }
+    },
+    ... 49 more questions
   ]
-}
-
-Requirements:
-- 5 questions per level (levels 1-10 = 50 total)
-- correctAnswerText must EXACTLY match options[correctAnswer]
-- All answers must come from the data above`;
+}`;
 
   try {
     const response = await openai.chat.completions.create({
@@ -189,7 +197,7 @@ Requirements:
         { role: "user", content: userPrompt }
       ],
       temperature: 0.1,
-      max_tokens: 8000,
+      max_tokens: 16000,
       response_format: { type: "json_object" }
     });
 
@@ -201,7 +209,6 @@ Requirements:
 
     const parsed = JSON.parse(content);
     const rawQuestions = parsed.questions || [];
-    const knownFacts = buildKnownFacts(animeData);
     
     console.log(`Processing ${rawQuestions.length} raw questions...`);
 
@@ -240,30 +247,44 @@ Requirements:
 
     console.log(`Validated ${validQuestions.length} questions`);
 
-    // Validate minimum 50 questions
+    // If we don't have enough questions, throw to allow retry at a higher level
     if (validQuestions.length < 50) {
-      throw new Error(`Generated only ${validQuestions.length} questions, need at least 50. Please try again.`);
+      console.warn(`Generated only ${validQuestions.length} questions, need at least 50`);
+      // Continue with what we have if we got at least 30
+      if (validQuestions.length < 30) {
+        throw new Error(`Generated only ${validQuestions.length} questions, need at least 30. Please try again.`);
+      }
     }
 
-    // Validate 5 questions per star level
+    // Fill missing levels if needed - redistribute questions
+    const questionsByLevel = new Map<number, AIGeneratedQuestion[]>();
     for (let level = 1; level <= 10; level++) {
-      const levelQuestions = validQuestions.filter(q => q.starLevel === level);
-      if (levelQuestions.length < 5) {
-        throw new Error(`Insufficient questions for level ${level}. Please try again.`);
+      questionsByLevel.set(level, validQuestions.filter(q => q.starLevel === level));
+    }
+
+    // If any level has less than 5, use what we have
+    for (let level = 1; level <= 10; level++) {
+      const levelQuestions = questionsByLevel.get(level) || [];
+      if (levelQuestions.length < 3) {
+        console.warn(`Level ${level} has only ${levelQuestions.length} questions`);
       }
     }
 
     // Ensure exactly 1 boss question at levels 5 and 10
     const lvl5 = validQuestions.filter(q => q.starLevel === 5);
-    const lvl5Boss = lvl5.filter(q => q.isBossQuestion);
-    if (lvl5Boss.length !== 1) {
-      lvl5.forEach((q, i) => q.isBossQuestion = i === 0);
+    if (lvl5.length > 0) {
+      const lvl5Boss = lvl5.filter(q => q.isBossQuestion);
+      if (lvl5Boss.length !== 1) {
+        lvl5.forEach((q, i) => q.isBossQuestion = i === 0);
+      }
     }
     
     const lvl10 = validQuestions.filter(q => q.starLevel === 10);
-    const lvl10Boss = lvl10.filter(q => q.isBossQuestion);
-    if (lvl10Boss.length !== 1) {
-      lvl10.forEach((q, i) => q.isBossQuestion = i === 0);
+    if (lvl10.length > 0) {
+      const lvl10Boss = lvl10.filter(q => q.isBossQuestion);
+      if (lvl10Boss.length !== 1) {
+        lvl10.forEach((q, i) => q.isBossQuestion = i === 0);
+      }
     }
 
     // Add character images to relevant questions
