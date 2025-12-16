@@ -12,7 +12,6 @@ interface QuizQuestionProps {
   options: string[];
   correctAnswer: number;
   isBossQuestion?: boolean;
-  imageUrl?: string | null;
   onAnswer: (isCorrect: boolean) => void;
 }
 
@@ -25,7 +24,6 @@ export function QuizQuestion({
   options,
   correctAnswer,
   isBossQuestion = false,
-  imageUrl,
   onAnswer,
 }: QuizQuestionProps) {
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
@@ -93,17 +91,6 @@ export function QuizQuestion({
           Question {questionNumber} of {totalQuestions}
         </span>
       </div>
-
-      {imageUrl && (
-        <div className="mb-6 rounded-lg overflow-hidden">
-          <img
-            src={imageUrl}
-            alt="Question context"
-            className="w-full max-h-80 object-cover"
-            data-testid="img-question"
-          />
-        </div>
-      )}
 
       <Card className="mb-8">
         <CardContent className="p-6">

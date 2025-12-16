@@ -280,7 +280,6 @@ export default function Quiz() {
                   options={currentQuestion.options as string[]}
                   correctAnswer={currentQuestion.correctAnswer}
                   isBossQuestion={currentQuestion.isBossQuestion || false}
-                  imageUrl={currentQuestion.imageUrl}
                   onAnswer={handleAnswer}
                 />
               </AnimatePresence>
