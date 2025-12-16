@@ -28,92 +28,129 @@ export async function generateAIQuizQuestions(
   const { anime, characters, staff, episodes } = animeData;
   const title = anime.title_english || anime.title;
   
-  const mainCharacters = characters.filter(c => c.role === "Main").slice(0, 10);
-  const supportingCharacters = characters.filter(c => c.role === "Supporting").slice(0, 10);
-  const directors = staff.filter(s => s.positions.includes("Director"));
+  const mainCharacters = characters.filter(c => c.role === "Main").slice(0, 15);
+  const supportingCharacters = characters.filter(c => c.role === "Supporting").slice(0, 15);
+  
+  // Build comprehensive staff list with all roles
+  const staffByRole: Record<string, string[]> = {};
+  staff.forEach(s => {
+    s.positions.forEach(pos => {
+      if (!staffByRole[pos]) staffByRole[pos] = [];
+      staffByRole[pos].push(s.person.name);
+    });
+  });
+  
   const japaneseVAs = mainCharacters.flatMap(c => 
-    c.voice_actors.filter(va => va.language === "Japanese")
-  ).slice(0, 10);
+    c.voice_actors
+      .filter(va => va.language === "Japanese")
+      .map(va => ({ character: c.character.name, va: va.person.name }))
+  );
 
+  // Build the comprehensive data context
   const animeContext = `
-Anime Title: ${title}
-Japanese Title: ${anime.title_japanese || "N/A"}
-Type: ${anime.type}
-Episodes: ${anime.episodes || "Unknown"}
-Status: ${anime.status}
-Year: ${anime.year || "Unknown"}
-Season: ${anime.season || "Unknown"}
-Score: ${anime.score || "N/A"}
-Rank: ${anime.rank || "N/A"}
-Popularity: ${anime.popularity || "N/A"}
-Studios: ${anime.studios.map(s => s.name).join(", ") || "Unknown"}
-Genres: ${anime.genres.map(g => g.name).join(", ") || "Unknown"}
-Themes: ${anime.themes.map(t => t.name).join(", ") || "Unknown"}
-Demographics: ${anime.demographics.map(d => d.name).join(", ") || "Unknown"}
-Synopsis: ${anime.synopsis?.slice(0, 500) || "N/A"}
+=== ANIME DATA (USE ONLY THIS DATA - DO NOT USE OUTSIDE KNOWLEDGE) ===
 
-Main Characters: ${mainCharacters.map(c => c.character.name).join(", ") || "None listed"}
-Supporting Characters: ${supportingCharacters.map(c => c.character.name).join(", ") || "None listed"}
-Directors: ${directors.map(d => d.person.name).join(", ") || "Unknown"}
-Voice Actors (Japanese): ${japaneseVAs.map(va => `${va.person.name}`).join(", ") || "Unknown"}
-First Episode Title: ${episodes[0]?.title || "Unknown"}
-`;
+BASIC INFO:
+- English Title: ${title}
+- Japanese Title: ${anime.title_japanese || "Not provided"}
+- Type: ${anime.type}
+- Total Episodes: ${anime.episodes !== null ? anime.episodes : "Unknown"}
+- Status: ${anime.status}
+- Year: ${anime.year || "Unknown"}
+- Season: ${anime.season ? anime.season.charAt(0).toUpperCase() + anime.season.slice(1) : "Unknown"}
+- MAL Score: ${anime.score !== null ? anime.score.toFixed(2) : "Not rated"}
+- MAL Rank: ${anime.rank !== null ? `#${anime.rank}` : "Not ranked"}
+- MAL Popularity: ${anime.popularity !== null ? `#${anime.popularity}` : "Unknown"}
 
-  const systemPrompt = `You are a quiz question generator for an anime trivia game. Generate engaging, accurate quiz questions based on the provided anime data.
+PRODUCTION:
+- Studios: ${anime.studios.map(s => s.name).join(", ") || "Unknown"}
+- Genres: ${anime.genres.map(g => g.name).join(", ") || "None listed"}
+- Themes: ${anime.themes.map(t => t.name).join(", ") || "None listed"}
+- Demographics: ${anime.demographics.map(d => d.name).join(", ") || "None listed"}
 
-IMPORTANT RULES:
-1. All questions must be factually accurate based on the provided data
-2. Each question has exactly 4 options
-3. The correct answer index is 0-3
-4. Wrong answers should be plausible but clearly incorrect
-5. Questions should test knowledge, not trick players
-6. Avoid spoilers about major plot twists
-7. Do NOT use emojis in questions or answers
-8. Keep questions concise and clear
+STAFF:
+${Object.entries(staffByRole).slice(0, 10).map(([role, names]) => `- ${role}: ${names.slice(0, 3).join(", ")}`).join("\n") || "No staff data"}
 
-DIFFICULTY LEVELS (starLevel 1-10):
-- Levels 1-2: Basic info (type, year, genre, studio, episode count range)
-- Levels 3-4: Characters (main protagonist, character names, character roles)
-- Levels 5-6: Production (voice actors, directors, themes, demographics)
-- Levels 7-8: Deep knowledge (MAL ranking range, season, specific episode titles)
-- Levels 9-10: Expert trivia (obscure details, specific staff, Japanese titles)
+MAIN CHARACTERS:
+${mainCharacters.map(c => `- ${c.character.name} (Main)`).join("\n") || "No main characters listed"}
+
+SUPPORTING CHARACTERS:
+${supportingCharacters.slice(0, 10).map(c => `- ${c.character.name} (Supporting)`).join("\n") || "No supporting characters listed"}
+
+JAPANESE VOICE ACTORS:
+${japaneseVAs.slice(0, 10).map(v => `- ${v.va} voices ${v.character}`).join("\n") || "No voice actor data"}
+
+EPISODES (First 10):
+${episodes.slice(0, 10).map((e, i) => `- Episode ${e.mal_id || i+1}: "${e.title}"`).join("\n") || "No episode data"}
+
+SYNOPSIS:
+${anime.synopsis || "No synopsis available"}
+=== END OF DATA ===`;
+
+  const systemPrompt = `You are a precise quiz question generator for an anime trivia game.
+
+CRITICAL RULES - VIOLATION WILL CAUSE REJECTION:
+1. ONLY use facts explicitly stated in the provided data. DO NOT use any outside knowledge.
+2. If a fact is "Unknown", "Not provided", or "None listed", DO NOT create questions about it.
+3. Every correct answer MUST be directly verifiable from the provided data.
+4. Wrong answers must be plausible but clearly not matching any data provided.
+5. DO NOT invent, assume, or hallucinate ANY information.
+6. DO NOT use emojis anywhere.
+
+QUESTION QUALITY RULES:
+- Questions must be clear and unambiguous
+- Wrong answers should be realistic alternatives (real studio names, real genre names, etc.)
+- Avoid trick questions or wordplay
+- Each question tests ONE specific fact
+
+STAR LEVEL GUIDELINES (what data to use):
+- Level 1-2: Type, episodes, year, genre, studio (basic facts anyone might know)
+- Level 3-4: Main characters, themes, demographics, season
+- Level 5-6: Voice actors, directors, supporting characters  
+- Level 7-8: MAL score/rank ranges, specific staff roles, episode titles
+- Level 9-10: Japanese title, specific episode details, detailed production info
 
 BOSS QUESTIONS (isBossQuestion: true):
-- Include 1-2 boss questions at levels 5 and 10
-- Boss questions should be more challenging but fair`;
+- Exactly 1 boss question at level 5 (challenging but fair)
+- Exactly 1 boss question at level 10 (expert difficulty)
 
-  const userPrompt = `Generate 50 quiz questions for this anime, covering all 10 difficulty levels (5 questions per level). Include boss questions at levels 5 and 10.
+OUTPUT FORMAT:
+Each question needs: questionText, options (array of 4 strings), correctAnswer (0-3 index), starLevel (1-10), isBossQuestion (boolean)`;
+
+  const userPrompt = `Generate exactly 50 quiz questions for the anime below. 
+Requirements:
+- Exactly 5 questions per star level (levels 1-10)
+- 1 boss question at level 5, 1 boss question at level 10
+- ALL answers must be verifiable from the data below
+- If you cannot find enough facts for a level, use variations of available facts
 
 ${animeContext}
 
-Return a JSON array of objects with this exact structure:
+Return valid JSON:
 {
   "questions": [
     {
-      "questionText": "Question text here?",
-      "options": ["Option A", "Option B", "Option C", "Option D"],
+      "questionText": "Clear question text?",
+      "options": ["Correct answer", "Wrong 1", "Wrong 2", "Wrong 3"],
       "correctAnswer": 0,
       "starLevel": 1,
-      "isBossQuestion": false
+      "isBossQuestion": false,
+      "source": "Brief note of which data field this comes from"
     }
   ]
 }
 
-Make sure:
-- correctAnswer is the index (0-3) of the correct option
-- Generate exactly 5 questions per starLevel (1-10)
-- Boss questions at starLevel 5 and 10
-- All answers are factually correct based on the provided data`;
+IMPORTANT: The correctAnswer index must match where the correct answer is in the options array.`;
 
   try {
     const response = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+      model: "gpt-4o",
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt }
       ],
-      temperature: 0.7,
-      max_tokens: 4000,
+      temperature: 0.2,
+      max_tokens: 8000,
       response_format: { type: "json_object" }
     });
 
@@ -131,6 +168,7 @@ Make sure:
       q.questionText && 
       Array.isArray(q.options) && 
       q.options.length === 4 &&
+      q.options.every(opt => typeof opt === "string" && opt.length > 0) &&
       typeof q.correctAnswer === "number" &&
       q.correctAnswer >= 0 && 
       q.correctAnswer <= 3 &&
@@ -138,9 +176,15 @@ Make sure:
       q.starLevel >= 1 && 
       q.starLevel <= 10
     ).map(q => ({
-      ...q,
-      imageUrl: null // AI doesn't generate images
+      questionText: q.questionText,
+      options: q.options,
+      correctAnswer: q.correctAnswer,
+      starLevel: q.starLevel,
+      isBossQuestion: q.isBossQuestion || false,
+      imageUrl: null
     }));
+
+    console.log(`Generated ${validQuestions.length} valid questions out of ${questions.length} total`);
 
     // Validate minimum 50 questions
     if (validQuestions.length < 50) {
@@ -167,21 +211,19 @@ Make sure:
 
     // Add character images to relevant questions
     const questionsWithImages = validQuestions.map(q => {
-      // If question mentions a character by name, try to add their image
       const mentionedChar = [...mainCharacters, ...supportingCharacters].find(c => 
-        q.questionText.includes(c.character.name)
+        q.questionText.toLowerCase().includes(c.character.name.toLowerCase())
       );
       if (mentionedChar) {
         return { ...q, imageUrl: mentionedChar.character.images.jpg.image_url };
       }
-      // Add anime cover image to some level 1-2 questions
-      if (q.starLevel <= 2 && Math.random() > 0.5) {
+      if (q.starLevel <= 2 && Math.random() > 0.6) {
         return { ...q, imageUrl: anime.images.jpg.large_image_url };
       }
       return q;
     });
 
-    console.log(`Successfully generated ${questionsWithImages.length} validated questions`);
+    console.log(`Successfully generated ${questionsWithImages.length} validated questions for "${title}"`);
     return questionsWithImages;
   } catch (error: any) {
     console.error("OpenAI API error:", error.message);
