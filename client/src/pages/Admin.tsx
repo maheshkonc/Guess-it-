@@ -31,7 +31,8 @@ import {
   Search,
   Sparkles,
   Link as LinkIcon,
-  Loader2
+  Loader2,
+  RefreshCw
 } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Show, Question, User, Badge as BadgeType } from "@shared/schema";
@@ -254,6 +255,24 @@ function ShowsManager() {
     },
   });
 
+  const refreshImagesMutation = useMutation({
+    mutationFn: () =>
+      apiRequest("POST", "/api/admin/shows/refresh-images"),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shows"] });
+      toast({ 
+        title: "Images refreshed", 
+        description: data.message 
+      });
+    },
+    onError: () => {
+      toast({ 
+        title: "Failed to refresh images",
+        variant: "destructive" 
+      });
+    },
+  });
+
   const handleMalSearch = async () => {
     if (!malSearchQuery.trim()) return;
     setIsSearching(true);
@@ -305,8 +324,22 @@ function ShowsManager() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex justify-between items-center flex-wrap gap-2">
         <h2 className="font-display font-semibold text-lg">All Shows ({shows?.length || 0})</h2>
+        <div className="flex gap-2 flex-wrap">
+          <Button 
+            variant="outline"
+            onClick={() => refreshImagesMutation.mutate()}
+            disabled={refreshImagesMutation.isPending}
+            data-testid="button-refresh-mal-images"
+          >
+            {refreshImagesMutation.isPending ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <RefreshCw className="w-4 h-4 mr-2" />
+            )}
+            Refresh MAL Images
+          </Button>
         <Dialog open={isDialogOpen} onOpenChange={(open) => {
           setIsDialogOpen(open);
           if (!open) {
@@ -384,6 +417,7 @@ function ShowsManager() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="grid gap-4">

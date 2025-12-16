@@ -728,6 +728,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Refresh images for all anime shows from MAL
+  app.post("/api/admin/shows/refresh-images", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const allShows = await storage.getAllShows();
+      const animeShows = allShows.filter(s => s.category === "anime" && s.malId);
+      
+      const results: { showId: number; title: string; success: boolean; imageUrl?: string }[] = [];
+      
+      for (const show of animeShows) {
+        try {
+          const animeData = await getAnimeById(show.malId!);
+          if (animeData?.images?.jpg?.large_image_url) {
+            await storage.updateShow(show.id, {
+              imageUrl: animeData.images.jpg.large_image_url,
+              description: animeData.synopsis || show.description
+            });
+            results.push({ 
+              showId: show.id, 
+              title: show.title, 
+              success: true, 
+              imageUrl: animeData.images.jpg.large_image_url 
+            });
+          } else {
+            results.push({ showId: show.id, title: show.title, success: false });
+          }
+        } catch (err) {
+          results.push({ showId: show.id, title: show.title, success: false });
+        }
+      }
+      
+      res.json({ 
+        message: `Refreshed images for ${results.filter(r => r.success).length}/${animeShows.length} anime shows`,
+        results 
+      });
+    } catch (error) {
+      console.error("Error refreshing images:", error);
+      res.status(500).json({ message: "Failed to refresh images" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
