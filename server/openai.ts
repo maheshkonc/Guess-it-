@@ -142,6 +142,29 @@ Make sure:
       imageUrl: null // AI doesn't generate images
     }));
 
+    // Validate minimum 50 questions
+    if (validQuestions.length < 50) {
+      console.error(`AI generated only ${validQuestions.length} valid questions, need at least 50`);
+      throw new Error(`Generated only ${validQuestions.length} questions, need at least 50. Please try again.`);
+    }
+
+    // Validate 5 questions per star level
+    for (let level = 1; level <= 10; level++) {
+      const levelQuestions = validQuestions.filter(q => q.starLevel === level);
+      if (levelQuestions.length < 5) {
+        console.error(`Star level ${level} has only ${levelQuestions.length} questions, need at least 5`);
+        throw new Error(`Insufficient questions for level ${level}. Please try again.`);
+      }
+    }
+
+    // Validate boss questions at levels 5 and 10
+    const level5Boss = validQuestions.filter(q => q.starLevel === 5 && q.isBossQuestion);
+    const level10Boss = validQuestions.filter(q => q.starLevel === 10 && q.isBossQuestion);
+    if (level5Boss.length === 0 || level10Boss.length === 0) {
+      console.error("Missing boss questions at levels 5 or 10");
+      throw new Error("Missing boss questions at required levels. Please try again.");
+    }
+
     // Add character images to relevant questions
     const questionsWithImages = validQuestions.map(q => {
       // If question mentions a character by name, try to add their image
@@ -158,6 +181,7 @@ Make sure:
       return q;
     });
 
+    console.log(`Successfully generated ${questionsWithImages.length} validated questions`);
     return questionsWithImages;
   } catch (error: any) {
     console.error("OpenAI API error:", error.message);
