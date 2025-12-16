@@ -8,8 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, Filter, Star, Gamepad2, Brain, Sparkles, ArrowRight } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Search, Filter, Star, Gamepad2 } from "lucide-react";
 import type { Show, UserProgress } from "@shared/schema";
 import fantasyBg from "@assets/image_1765898623704.png";
 
@@ -99,35 +98,6 @@ export default function Home() {
               </div>
             </div>
           </div>
-
-          <Card 
-            className="mb-8 overflow-visible bg-gradient-to-r from-purple-500/10 via-pink-500/10 to-purple-500/10 border-purple-500/20 hover-elevate cursor-pointer"
-            onClick={() => navigate("/mind-reading")}
-            data-testid="card-mind-reading"
-          >
-            <CardContent className="p-6">
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-14 h-14 rounded-full bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center">
-                    <Brain className="w-7 h-7 text-purple-500" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="font-display font-bold text-lg">Mind Reading</h3>
-                      <Sparkles className="w-4 h-4 text-pink-500" />
-                    </div>
-                    <p className="text-muted-foreground text-sm">
-                      Think of a character, animal, or object. I'll try to guess it!
-                    </p>
-                  </div>
-                </div>
-                <Button className="bg-gradient-to-r from-purple-500 to-pink-500 text-white border-0 gap-2">
-                  Play Now
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
 
           <div className="flex flex-col sm:flex-row gap-4 mb-8">
             <div className="relative flex-1 max-w-md">
