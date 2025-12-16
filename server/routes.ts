@@ -5,7 +5,7 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertShowSchema, insertQuestionSchema, insertBadgeSchema } from "@shared/schema";
 import { searchAnime, getAnimeById, getAnimeCharacters, getAnimeStaff, getAnimeEpisodes } from "./jikan";
-import { generateAIQuizQuestions } from "./openai";
+import { generateAIQuizQuestions, askMindReadingQuestion, makeMindReadingGuess } from "./openai";
 
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
   if (!req.user?.claims?.sub) {
@@ -775,6 +775,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error refreshing images:", error);
       res.status(500).json({ message: "Failed to refresh images" });
+    }
+  });
+
+  // Mind Reading game endpoints
+  app.post("/api/mind-reading/ask", async (req, res) => {
+    try {
+      const { category, history, questionCount } = req.body;
+      
+      if (!category) {
+        return res.status(400).json({ message: "Category is required" });
+      }
+
+      const result = await askMindReadingQuestion(category, history || [], questionCount || 0);
+      res.json(result);
+    } catch (error) {
+      console.error("Error in mind reading ask:", error);
+      res.status(500).json({ message: "Failed to generate question" });
+    }
+  });
+
+  app.post("/api/mind-reading/guess", async (req, res) => {
+    try {
+      const { category, history } = req.body;
+      
+      if (!category || !history) {
+        return res.status(400).json({ message: "Category and history are required" });
+      }
+
+      const result = await makeMindReadingGuess(category, history);
+      res.json(result);
+    } catch (error) {
+      console.error("Error in mind reading guess:", error);
+      res.status(500).json({ message: "Failed to make guess" });
     }
   });
 

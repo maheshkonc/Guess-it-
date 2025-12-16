@@ -12,6 +12,7 @@ import Leaderboard from "@/pages/Leaderboard";
 import Profile from "@/pages/Profile";
 import Friends from "@/pages/Friends";
 import Admin from "@/pages/Admin";
+import MindReading from "@/pages/MindReading";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -27,6 +28,7 @@ function Router() {
         <>
           <Route path="/" component={Home} />
           <Route path="/quiz/:id" component={Quiz} />
+          <Route path="/mind-reading" component={MindReading} />
           <Route path="/leaderboard" component={Leaderboard} />
           <Route path="/profile" component={Profile} />
           <Route path="/friends" component={Friends} />

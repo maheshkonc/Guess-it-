@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ThemeToggle } from "./ThemeToggle";
-import { Star, Trophy, User, LogOut, Gamepad2, ShieldCheck, Users } from "lucide-react";
+import { Star, Trophy, User, LogOut, Gamepad2, ShieldCheck, Users, Brain } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import type { User as UserType } from "@shared/schema";
 
@@ -32,6 +32,20 @@ export function Navbar({ user }: NavbarProps) {
         </Link>
 
         <nav className="flex items-center gap-2 sm:gap-4">
+          {user && (
+            <Link href="/mind-reading">
+              <Button
+                variant={location === "/mind-reading" ? "secondary" : "ghost"}
+                size="sm"
+                className="gap-2"
+                data-testid="link-mind-reading"
+              >
+                <Brain className="w-4 h-4" />
+                <span className="hidden sm:inline">Mind Reading</span>
+              </Button>
+            </Link>
+          )}
+
           <Link href="/leaderboard">
             <Button
               variant={location === "/leaderboard" ? "secondary" : "ghost"}
@@ -118,6 +132,15 @@ export function Navbar({ user }: NavbarProps) {
                   >
                     <Users className="w-4 h-4" />
                     Friends
+                  </DropdownMenuItem>
+                </Link>
+                <Link href="/mind-reading">
+                  <DropdownMenuItem
+                    className="cursor-pointer gap-2"
+                    data-testid="link-mind-reading-menu"
+                  >
+                    <Brain className="w-4 h-4" />
+                    Mind Reading
                   </DropdownMenuItem>
                 </Link>
                 {user.isAdmin && (

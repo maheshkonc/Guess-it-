@@ -18,7 +18,16 @@ Preferred communication style: Simple, everyday language.
 - **Animations**: Framer Motion for celebrations and transitions
 - **Build Tool**: Vite with custom plugins for Replit integration
 
-The frontend follows a pages-based structure with shared components. Key pages include Landing, Home (show library), Quiz, Leaderboard, and Profile. Custom components handle quiz questions, star displays, celebration modals, and badge cards.
+The frontend follows a pages-based structure with shared components. Key pages include Landing, Home (show library), Quiz, Leaderboard, Profile, and Mind Reading. Custom components handle quiz questions, star displays, celebration modals, and badge cards.
+
+### Mind Reading Feature
+A fun AI-powered guessing game where:
+- Users think of a character (anime/movie/TV), animal, or object
+- The AI agent asks strategic yes/no questions to narrow down possibilities
+- After gathering enough clues, the agent makes a guess
+- Page: `/mind-reading` with chat-style interface
+- Backend: POST `/api/mind-reading/ask` and `/api/mind-reading/guess` endpoints
+- Uses OpenAI GPT-4o for intelligent question generation and guessing
 
 ### Backend Architecture
 - **Framework**: Express.js with TypeScript

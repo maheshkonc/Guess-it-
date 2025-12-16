@@ -313,3 +313,145 @@ REQUIREMENTS:
     throw new Error(`Failed to generate AI questions: ${error.message}`);
   }
 }
+
+interface MindReadingHistory {
+  question: string;
+  answer: string;
+}
+
+export async function askMindReadingQuestion(
+  category: string,
+  history: MindReadingHistory[],
+  questionCount: number
+): Promise<{ question: string; shouldGuess: boolean; guess?: string }> {
+  const categoryDescriptions = {
+    character: "a character from anime, movies, or TV shows",
+    animal: "an animal (real or fictional)",
+    object: "an object or thing",
+  };
+
+  const categoryDesc = categoryDescriptions[category as keyof typeof categoryDescriptions] || category;
+
+  const historyText = history.length > 0
+    ? `Previous questions and answers:\n${history.map((h, i) => `Q${i + 1}: ${h.question}\nA${i + 1}: ${h.answer}`).join("\n\n")}`
+    : "No previous questions yet.";
+
+  const prompt = `You are playing a mind-reading guessing game. The user is thinking of ${categoryDesc}.
+
+${historyText}
+
+Question count so far: ${questionCount}
+
+Your task:
+1. If you have enough information to make a confident guess (based on the answers so far), respond with a guess.
+2. Otherwise, ask a strategic yes/no question to narrow down the possibilities.
+
+Rules for questions:
+- Ask simple, clear yes/no questions
+- Each question should significantly narrow down possibilities
+- Don't repeat questions that were already asked
+- Questions should be fun and engaging
+- Progress from general to specific questions
+- For characters: start with media type, then franchise, then specific traits
+- For animals: start with habitat, size, then specific features
+- For objects: start with usage, location, then physical properties
+
+Respond in JSON format:
+{
+  "shouldGuess": boolean (true if confident enough to guess, false to ask another question),
+  "question": "your next yes/no question" (only if shouldGuess is false),
+  "guess": "your guess" (only if shouldGuess is true)
+}
+
+Be strategic and try to guess in 10-15 questions. After 12+ questions, be more willing to make a guess.`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.7,
+      max_tokens: 200,
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0].message.content || "{}";
+    const result = JSON.parse(content);
+
+    return {
+      question: result.question || "Is it well-known?",
+      shouldGuess: result.shouldGuess || false,
+      guess: result.guess,
+    };
+  } catch (error: any) {
+    console.error("Mind reading question error:", error.message);
+    const fallbackQuestions = [
+      "Is it from a popular franchise?",
+      "Is it something you would find in nature?",
+      "Can you hold it in your hand?",
+      "Is it commonly seen in everyday life?",
+    ];
+    return {
+      question: fallbackQuestions[questionCount % fallbackQuestions.length],
+      shouldGuess: false,
+    };
+  }
+}
+
+export async function makeMindReadingGuess(
+  category: string,
+  history: MindReadingHistory[]
+): Promise<{ guess: string }> {
+  const categoryDescriptions = {
+    character: "a character from anime, movies, or TV shows",
+    animal: "an animal (real or fictional)",
+    object: "an object or thing",
+  };
+
+  const categoryDesc = categoryDescriptions[category as keyof typeof categoryDescriptions] || category;
+
+  const historyText = history
+    .map((h, i) => `Q${i + 1}: ${h.question}\nA${i + 1}: ${h.answer}`)
+    .join("\n\n");
+
+  const prompt = `You are playing a mind-reading guessing game. The user is thinking of ${categoryDesc}.
+
+Here are all the questions asked and answers given:
+${historyText}
+
+Based on all these clues, make your best guess at what the user is thinking of.
+
+Important:
+- Consider ALL the answers carefully
+- Make a specific guess (not a category)
+- For characters: give the character's name
+- For animals: give the specific animal name
+- For objects: give the specific object name
+
+Respond in JSON format:
+{
+  "guess": "your specific guess",
+  "reasoning": "brief explanation of why you think this"
+}`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.3,
+      max_tokens: 150,
+      response_format: { type: "json_object" },
+    });
+
+    const content = response.choices[0].message.content || "{}";
+    const result = JSON.parse(content);
+
+    return {
+      guess: result.guess || "I couldn't figure it out!",
+    };
+  } catch (error: any) {
+    console.error("Mind reading guess error:", error.message);
+    return {
+      guess: "Something mysterious!",
+    };
+  }
+}
