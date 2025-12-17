@@ -256,7 +256,7 @@ export default function WhoSaidWhatPlay() {
                         </blockquote>
                       </div>
 
-                      {currentQuote.episodeReference && (
+                      {showResult && currentQuote.episodeReference && (
                         <p className="text-sm text-muted-foreground text-right">
                           {currentQuote.episodeReference}
                         </p>
