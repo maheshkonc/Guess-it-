@@ -640,6 +640,120 @@ Be strategic and try to guess in 10-15 questions. After 12+ questions, be more w
   }
 }
 
+export interface AIGeneratedQuote {
+  quoteText: string;
+  characterName: string;
+  wrongOptions: string[];
+  context: string;
+  difficulty: number;
+}
+
+export async function generateShowQuotes(
+  showTitle: string,
+  category: string,
+  characterNames: string[]
+): Promise<AIGeneratedQuote[]> {
+  const isAnime = category === "anime";
+  const mediaType = isAnime ? "anime" : (category === "movie" ? "movie" : "TV series");
+  
+  const characterContext = characterNames.length > 0 
+    ? `Known characters from this show: ${characterNames.slice(0, 20).join(", ")}`
+    : "Use well-known characters from this show.";
+
+  const systemPrompt = `You are an expert on ${mediaType} quotes. Generate famous, memorable, and iconic quotes from characters in "${showTitle}".
+
+QUOTE QUALITY GUIDELINES:
+- Select quotes that are memorable and recognizable to fans
+- Include a mix of famous catchphrases and meaningful dialogue
+- Each quote should be distinctive and associated with a specific character
+- Include quotes of varying fame/obscurity for different difficulty levels
+
+DIFFICULTY LEVELS:
+- 1-2: Extremely famous catchphrases and iconic lines that even casual fans know
+- 3-4: Well-known quotes that regular fans would recognize
+- 5-6: Moderately known quotes requiring good show knowledge
+- 7-8: Lesser-known but memorable quotes for dedicated fans
+- 9-10: Obscure or subtle quotes that only hardcore fans would recognize
+
+RULES:
+1. All quotes MUST be actual dialogue from "${showTitle}"
+2. Each quote must be attributed to a specific character by name
+3. Provide brief context (scene/situation) for each quote
+4. No made-up quotes - only use real dialogue from the show
+5. No emojis
+6. Generate diverse quotes from different parts of the story`;
+
+  const userPrompt = `Generate 30 memorable quotes from "${showTitle}" (${mediaType}).
+
+${characterContext}
+
+Return JSON:
+{
+  "quotes": [
+    {
+      "quoteText": "The exact quote text",
+      "characterName": "Character Name (the correct answer)",
+      "wrongOptions": ["Wrong Character 1", "Wrong Character 2", "Wrong Character 3"],
+      "context": "Brief description of when/why this was said",
+      "difficulty": 1
+    },
+    ... more quotes
+  ]
+}
+
+REQUIREMENTS:
+- 3 quotes per difficulty level (1-10), totaling 30 quotes
+- Include the most iconic quotes at lower difficulty levels
+- Character names must be accurate and recognizable
+- wrongOptions must be 3 OTHER character names from the same show (not the correct answer)
+- All 4 characters (correct + 3 wrong) should be from "${showTitle}"`;
+
+  try {
+    console.log(`Generating quotes for "${showTitle}" using GPT-4o...`);
+    
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ],
+      temperature: 0.5,
+      max_tokens: 8000,
+      response_format: { type: "json_object" }
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      console.error("No content in OpenAI response");
+      return [];
+    }
+
+    const parsed = JSON.parse(content);
+    const rawQuotes = parsed.quotes || [];
+    
+    console.log(`Generated ${rawQuotes.length} quotes for "${showTitle}"`);
+
+    const validQuotes: AIGeneratedQuote[] = [];
+    for (const q of rawQuotes) {
+      if (q.quoteText && q.characterName && typeof q.difficulty === "number" && 
+          Array.isArray(q.wrongOptions) && q.wrongOptions.length >= 3) {
+        validQuotes.push({
+          quoteText: q.quoteText,
+          characterName: q.characterName,
+          wrongOptions: q.wrongOptions.slice(0, 3),
+          context: q.context || "",
+          difficulty: Math.max(1, Math.min(10, q.difficulty)),
+        });
+      }
+    }
+
+    return validQuotes;
+  } catch (error: any) {
+    console.error(`Error generating quotes for "${showTitle}":`, error.message);
+    return [];
+  }
+}
+
 export async function makeMindReadingGuess(
   category: string,
   history: MindReadingHistory[]
