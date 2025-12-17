@@ -949,6 +949,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/quote-game/start-random", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const quotesList = await storage.getRandomQuotesFromAnyShow(10);
+      
+      if (quotesList.length === 0) {
+        return res.status(400).json({ message: "No quotes available" });
+      }
+
+      const session = await storage.createQuoteGameSession({
+        userId,
+        showId: 0,
+        difficulty: 1,
+        currentQuoteIndex: 0,
+        correctAnswers: 0,
+        totalQuotes: 10,
+        isComplete: false,
+      });
+
+      res.json({ session, quotes: quotesList });
+    } catch (error) {
+      console.error("Error starting random quote game:", error);
+      res.status(500).json({ message: "Failed to start quote game" });
+    }
+  });
+
   app.post("/api/quote-game/answer", isAuthenticated, async (req: any, res) => {
     try {
       const { sessionId, quoteId, selectedAnswer, correctAnswer } = req.body;

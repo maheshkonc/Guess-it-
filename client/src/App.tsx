@@ -15,6 +15,7 @@ import Admin from "@/pages/Admin";
 import MindReading from "@/pages/MindReading";
 import WhoSaidWhat from "@/pages/WhoSaidWhat";
 import WhoSaidWhatHome from "@/pages/WhoSaidWhatHome";
+import WhoSaidWhatPlay from "@/pages/WhoSaidWhatPlay";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -32,6 +33,7 @@ function Router() {
           <Route path="/fan-quiz" component={Home} />
           <Route path="/quiz/:id" component={Quiz} />
           <Route path="/who-said-what" component={WhoSaidWhatHome} />
+          <Route path="/who-said-what/play" component={WhoSaidWhatPlay} />
           <Route path="/who-said-what/:id" component={WhoSaidWhat} />
           <Route path="/mind-reading" component={MindReading} />
           <Route path="/profile" component={Profile} />
