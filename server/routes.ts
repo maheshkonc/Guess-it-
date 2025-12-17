@@ -886,6 +886,103 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Who Said What game endpoints
+  app.get("/api/quotes/:showId", async (req, res) => {
+    try {
+      const showId = parseInt(req.params.showId);
+      const quotesList = await storage.getQuotesByShow(showId);
+      res.json(quotesList);
+    } catch (error) {
+      console.error("Error fetching quotes:", error);
+      res.status(500).json({ message: "Failed to fetch quotes" });
+    }
+  });
+
+  app.get("/api/quotes/:showId/:difficulty", async (req, res) => {
+    try {
+      const showId = parseInt(req.params.showId);
+      const difficulty = parseInt(req.params.difficulty);
+      const quotesList = await storage.getQuotesByShowAndDifficulty(showId, difficulty);
+      res.json(quotesList);
+    } catch (error) {
+      console.error("Error fetching quotes by difficulty:", error);
+      res.status(500).json({ message: "Failed to fetch quotes" });
+    }
+  });
+
+  app.post("/api/quote-game/start", isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { showId, difficulty } = req.body;
+
+      let existingSession = await storage.getActiveQuoteGameSession(userId, showId, difficulty);
+      if (existingSession) {
+        const quotesList = await storage.getRandomQuotesForGame(showId, difficulty, 10);
+        return res.json({ session: existingSession, quotes: quotesList });
+      }
+
+      const session = await storage.createQuoteGameSession({
+        userId,
+        showId,
+        difficulty,
+        currentQuoteIndex: 0,
+        correctAnswers: 0,
+        totalQuotes: 10,
+        isComplete: false,
+      });
+
+      const quotesList = await storage.getRandomQuotesForGame(showId, difficulty, 10);
+      res.json({ session, quotes: quotesList });
+    } catch (error) {
+      console.error("Error starting quote game:", error);
+      res.status(500).json({ message: "Failed to start quote game" });
+    }
+  });
+
+  app.post("/api/quote-game/answer", isAuthenticated, async (req: any, res) => {
+    try {
+      const { sessionId, quoteId, selectedAnswer, correctAnswer } = req.body;
+      
+      const isCorrect = selectedAnswer === correctAnswer;
+      
+      const session = await storage.updateQuoteGameSession(sessionId, {
+        currentQuoteIndex: (req.body.currentIndex || 0) + 1,
+        correctAnswers: isCorrect ? (req.body.correctSoFar || 0) + 1 : (req.body.correctSoFar || 0),
+      });
+
+      res.json({ 
+        isCorrect, 
+        session,
+        correctAnswer 
+      });
+    } catch (error) {
+      console.error("Error submitting answer:", error);
+      res.status(500).json({ message: "Failed to submit answer" });
+    }
+  });
+
+  app.post("/api/quote-game/complete", isAuthenticated, async (req: any, res) => {
+    try {
+      const { sessionId, correctAnswers } = req.body;
+      const session = await storage.completeQuoteGameSession(sessionId);
+      res.json({ session, correctAnswers });
+    } catch (error) {
+      console.error("Error completing quote game:", error);
+      res.status(500).json({ message: "Failed to complete game" });
+    }
+  });
+
+  app.get("/api/quote-count/:showId", async (req, res) => {
+    try {
+      const showId = parseInt(req.params.showId);
+      const count = await storage.getQuoteCountByShow(showId);
+      res.json({ count });
+    } catch (error) {
+      console.error("Error fetching quote count:", error);
+      res.status(500).json({ message: "Failed to fetch quote count" });
+    }
+  });
+
   // Mind Reading game endpoints
   app.post("/api/mind-reading/ask", async (req, res) => {
     try {
