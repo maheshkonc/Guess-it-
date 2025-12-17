@@ -5,7 +5,8 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertShowSchema, insertQuestionSchema, insertBadgeSchema } from "@shared/schema";
 import { searchAnime, getAnimeById, getAnimeCharacters, getAnimeStaff, getAnimeEpisodes } from "./jikan";
-import { generateAIQuizQuestions, askMindReadingQuestion, makeMindReadingGuess } from "./openai";
+import { searchMovies, searchTVShows, getFullMovieData, getFullTVData, getTMDBImageUrl } from "./tmdb";
+import { generateAIQuizQuestions, generateMovieTVQuizQuestions, askMindReadingQuestion, makeMindReadingGuess } from "./openai";
 
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
   if (!req.user?.claims?.sub) {
@@ -622,6 +623,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // TMDB API endpoints for movies and TV series
+  app.get("/api/tmdb/search/movies", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.status(400).json({ message: "Search query required" });
+      }
+      const results = await searchMovies(query, 10);
+      res.json(results.map(r => ({
+        id: r.id,
+        title: r.title,
+        overview: r.overview,
+        posterUrl: getTMDBImageUrl(r.poster_path),
+        releaseDate: r.release_date,
+        voteAverage: r.vote_average,
+      })));
+    } catch (error) {
+      console.error("Error searching movies:", error);
+      res.status(500).json({ message: "Failed to search movies" });
+    }
+  });
+
+  app.get("/api/tmdb/search/tv", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const query = req.query.q as string;
+      if (!query) {
+        return res.status(400).json({ message: "Search query required" });
+      }
+      const results = await searchTVShows(query, 10);
+      res.json(results.map(r => ({
+        id: r.id,
+        title: r.name,
+        overview: r.overview,
+        posterUrl: getTMDBImageUrl(r.poster_path),
+        firstAirDate: r.first_air_date,
+        voteAverage: r.vote_average,
+      })));
+    } catch (error) {
+      console.error("Error searching TV shows:", error);
+      res.status(500).json({ message: "Failed to search TV shows" });
+    }
+  });
+
   app.post("/api/admin/shows/:id/generate-questions", isAuthenticated, isAdmin, async (req: any, res) => {
     try {
       const showId = parseInt(req.params.id);
@@ -634,35 +678,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Show not found" });
       }
 
-      if (!show.malId) {
-        return res.status(400).json({ message: "Show has no MyAnimeList ID. Please set the MAL ID first." });
-      }
+      let generatedQuestions;
 
-      if (show.category !== "anime") {
-        return res.status(400).json({ message: "Question generation is only available for anime shows" });
-      }
+      if (show.category === "anime") {
+        // Anime: Use Jikan API + MAL ID
+        if (!show.malId) {
+          return res.status(400).json({ message: "Show has no MyAnimeList ID. Please set the MAL ID first." });
+        }
 
-      // Fetch anime data from Jikan API
-      console.log(`Fetching anime data for MAL ID ${show.malId}...`);
-      const anime = await getAnimeById(show.malId);
-      if (!anime) {
-        return res.status(500).json({ message: "Failed to fetch anime data from MyAnimeList" });
+        console.log(`Fetching anime data for MAL ID ${show.malId}...`);
+        const anime = await getAnimeById(show.malId);
+        if (!anime) {
+          return res.status(500).json({ message: "Failed to fetch anime data from MyAnimeList" });
+        }
+        
+        const characters = await getAnimeCharacters(show.malId);
+        const staff = await getAnimeStaff(show.malId);
+        const episodes = await getAnimeEpisodes(show.malId);
+        
+        console.log(`Generating AI questions for "${anime.title}"...`);
+        generatedQuestions = await generateAIQuizQuestions({
+          anime,
+          characters,
+          staff,
+          episodes
+        });
+      } else if (show.category === "movie" || show.category === "tv_series") {
+        // Movies/TV: Use TMDB API + TMDB ID
+        if (!show.tmdbId) {
+          return res.status(400).json({ message: "Show has no TMDB ID. Please link it to TMDB first." });
+        }
+
+        const isMovie = show.category === "movie";
+        console.log(`Fetching ${isMovie ? "movie" : "TV"} data for TMDB ID ${show.tmdbId}...`);
+        
+        const tmdbData = isMovie 
+          ? await getFullMovieData(show.tmdbId)
+          : await getFullTVData(show.tmdbId);
+
+        if (!tmdbData) {
+          return res.status(500).json({ message: "Failed to fetch data from TMDB" });
+        }
+
+        console.log(`Generating AI questions for "${show.title}"...`);
+        generatedQuestions = await generateMovieTVQuizQuestions(tmdbData, show.title);
+      } else {
+        return res.status(400).json({ message: "Unknown show category" });
       }
       
-      const characters = await getAnimeCharacters(show.malId);
-      const staff = await getAnimeStaff(show.malId);
-      const episodes = await getAnimeEpisodes(show.malId);
-      
-      // Generate AI-powered questions
-      console.log(`Generating AI questions for "${anime.title}"...`);
-      const generatedQuestions = await generateAIQuizQuestions({
-        anime,
-        characters,
-        staff,
-        episodes
-      });
-      
-      if (generatedQuestions.length === 0) {
+      if (!generatedQuestions || generatedQuestions.length === 0) {
         return res.status(500).json({ message: "Failed to generate questions. Please try again." });
       }
 
@@ -735,6 +799,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error linking MAL:", error);
       res.status(500).json({ message: "Failed to link MAL" });
+    }
+  });
+
+  // Link show to TMDB (for movies and TV series)
+  app.post("/api/admin/shows/:id/link-tmdb", isAuthenticated, isAdmin, async (req: any, res) => {
+    try {
+      const showId = parseInt(req.params.id);
+      const { tmdbId, type } = req.body; // type: "movie" or "tv"
+
+      if (isNaN(showId)) {
+        return res.status(400).json({ message: "Invalid show ID" });
+      }
+
+      if (!tmdbId || typeof tmdbId !== "number") {
+        return res.status(400).json({ message: "Valid TMDB ID required" });
+      }
+
+      const show = await storage.getShow(showId);
+      if (!show) {
+        return res.status(404).json({ message: "Show not found" });
+      }
+
+      // Fetch data from TMDB to get image and description
+      const tmdbData = type === "movie" 
+        ? await getFullMovieData(tmdbId)
+        : await getFullTVData(tmdbId);
+      
+      const updateData: any = { tmdbId };
+      
+      if (tmdbData) {
+        const posterPath = (tmdbData.details as any).poster_path;
+        if (posterPath) {
+          updateData.imageUrl = getTMDBImageUrl(posterPath, "w500");
+        }
+        if (tmdbData.details.overview) {
+          updateData.description = tmdbData.details.overview;
+        }
+      }
+
+      const updated = await storage.updateShow(showId, updateData);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error linking TMDB:", error);
+      res.status(500).json({ message: "Failed to link TMDB" });
     }
   });
 

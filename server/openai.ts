@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import type { JikanAnime, JikanCharacter, JikanStaff, JikanEpisode } from "./jikan";
-import { searchAnimeInfo } from "./perplexity";
+import { searchAnimeInfo, searchMovieTVInfo } from "./perplexity";
+import type { TMDBShowData } from "./tmdb";
 
 const openai = new OpenAI({
   apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
@@ -308,6 +309,246 @@ REQUIREMENTS:
 
     console.log(`Successfully generated ${questionsWithImages.length} questions for "${title}"`);
     return questionsWithImages;
+  } catch (error: any) {
+    console.error("OpenAI API error:", error.message);
+    throw new Error(`Failed to generate AI questions: ${error.message}`);
+  }
+}
+
+export async function generateMovieTVQuizQuestions(
+  tmdbData: TMDBShowData,
+  showTitle: string
+): Promise<AIGeneratedQuestion[]> {
+  const { details, credits, keywords, type } = tmdbData;
+  const mediaType = type === "movie" ? "movie" : "TV series";
+  
+  console.log(`Fetching enhanced ${mediaType} info from Perplexity for "${showTitle}"...`);
+  const perplexityData = await searchMovieTVInfo(showTitle, type);
+  const enhancedContext = perplexityData.content ? `
+=== ENHANCED RESEARCH (from web search) ===
+${perplexityData.content}
+=== END ENHANCED RESEARCH ===
+` : "";
+  
+  const mainCast = credits.cast.slice(0, 15);
+  const directors = credits.crew.filter(c => c.job === "Director").slice(0, 3);
+  const writers = credits.crew.filter(c => c.job === "Writer" || c.job === "Screenplay" || c.job === "Story").slice(0, 5);
+  const producers = credits.crew.filter(c => c.job === "Producer" || c.job === "Executive Producer").slice(0, 5);
+  
+  const isMovie = type === "movie";
+  const movieDetails = isMovie ? details as any : null;
+  const tvDetails = !isMovie ? details as any : null;
+  
+  const basicInfo = isMovie ? `
+- Title: "${showTitle}"
+- Release Date: ${movieDetails.release_date || "Unknown"}
+- Runtime: ${movieDetails.runtime || "Unknown"} minutes
+- Budget: $${movieDetails.budget?.toLocaleString() || "Unknown"}
+- Box Office: $${movieDetails.revenue?.toLocaleString() || "Unknown"}
+- Rating: ${details.vote_average?.toFixed(1) || "N/A"}/10
+- Tagline: "${movieDetails.tagline || "None"}"
+` : `
+- Title: "${showTitle}"
+- First Aired: ${tvDetails.first_air_date || "Unknown"}
+- Last Aired: ${tvDetails.last_air_date || "Unknown"}
+- Seasons: ${tvDetails.number_of_seasons || "Unknown"}
+- Episodes: ${tvDetails.number_of_episodes || "Unknown"}
+- Rating: ${details.vote_average?.toFixed(1) || "N/A"}/10
+- Networks: ${tvDetails.networks?.map((n: any) => n.name).join(", ") || "Unknown"}
+- Created By: ${tvDetails.created_by?.map((c: any) => c.name).join(", ") || "Unknown"}
+`;
+
+  const showContext = `
+=== ${mediaType.toUpperCase()}: "${showTitle}" ===
+
+BASIC INFO:
+${basicInfo}
+- Genres: ${details.genres?.map((g: any) => g.name).join(", ") || "Unknown"}
+- Keywords: ${keywords.slice(0, 10).join(", ") || "None"}
+
+MAIN CAST (Actor - Character):
+${mainCast.map(c => `- ${c.name} as ${c.character}`).join("\n") || "No cast data"}
+
+KEY CREW:
+${directors.length > 0 ? `Directors: ${directors.map(d => d.name).join(", ")}` : ""}
+${writers.length > 0 ? `Writers: ${writers.map(w => w.name).join(", ")}` : ""}
+${producers.length > 0 ? `Producers: ${producers.map(p => p.name).join(", ")}` : ""}
+
+SYNOPSIS:
+${details.overview || "No synopsis available"}
+=== END DATA ===`;
+
+  const systemPrompt = `You are an expert ${mediaType} quiz creator. Create engaging, fun trivia questions that TRUE FANS would enjoy answering.
+
+QUESTION QUALITY GUIDELINES:
+- Focus on CHARACTERS and the ACTORS who play them
+- Ask about memorable scenes, quotes, plot points
+- Include behind-the-scenes trivia when available
+- Make questions that test real fan knowledge
+
+QUESTION TYPES TO USE:
+1. "Who plays [Character Name] in ${showTitle}?" (actor questions)
+2. "Which character does [Actor Name] portray?" (reverse actor questions)
+3. "Who directed ${showTitle}?" (director questions)
+4. "What is [Character]'s relationship to [other character]?" (relationships)
+5. "In which year was ${showTitle} released?" (release info)
+6. "What genre is ${showTitle}?" (genre questions)
+7. "Which studio/network produced ${showTitle}?" (production)
+8. "What is the famous quote from ${showTitle}?" (iconic quotes)
+${isMovie ? '9. "How much did the movie gross at the box office?" (box office)' : '9. "How many seasons does the show have?" (season info)'}
+
+DIFFICULTY PROGRESSION:
+- Levels 1-2: Main genre, basic plot, lead actor/character
+- Levels 3-4: Supporting cast, director, release year
+- Levels 5-6: Character relationships, memorable scenes (BOSS at 5)
+- Levels 7-8: Writers, producers, specific plot details
+- Levels 9-10: Deep trivia, lesser-known facts, awards (BOSS at 10)
+
+RULES:
+1. ALL correct answers must come from the provided data or enhanced research
+2. Include "correctAnswerText" that exactly matches the correct option
+3. Wrong answers should be plausible (real actor names, real character names, etc.)
+4. Make at least 50% of questions about CAST AND CHARACTERS
+5. No emojis
+6. CRITICAL: Every question must be UNIQUE - no duplicates across ANY levels`;
+
+  const userPrompt = `Generate 50 engaging quiz questions for the ${mediaType} "${showTitle}".
+
+${showContext}
+
+${enhancedContext}
+
+Create questions that fans would love! Focus on:
+- Actor/character pairings (who plays whom)
+- Plot and story questions
+- Director, writer, producer trivia
+- ${isMovie ? "Box office and critical reception" : "Season and episode info"}
+- Memorable quotes and scenes
+
+Return JSON:
+{
+  "questions": [
+    {
+      "questionText": "Who plays the lead role in ${showTitle}?",
+      "options": ["${mainCast[0]?.name || "Actor A"}", "Wrong Actor 1", "Wrong Actor 2", "Wrong Actor 3"],
+      "correctAnswerText": "${mainCast[0]?.name || "Actor A"}",
+      "correctAnswer": 0,
+      "starLevel": 1,
+      "isBossQuestion": false
+    },
+    ... 49 more questions
+  ]
+}
+
+REQUIREMENTS:
+- 5 questions per level (1-10)
+- 1 boss question at level 5, 1 boss question at level 10
+- At least 25 questions should be about actors/characters
+- correctAnswerText must match options[correctAnswer] exactly`;
+
+  try {
+    console.log(`Generating questions for "${showTitle}" using GPT-4o...`);
+    
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt }
+      ],
+      temperature: 0.3,
+      max_tokens: 16000,
+      response_format: { type: "json_object" }
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) {
+      console.error("No content in OpenAI response");
+      return [];
+    }
+
+    const parsed = JSON.parse(content);
+    const rawQuestions = parsed.questions || [];
+    
+    console.log(`Processing ${rawQuestions.length} raw questions...`);
+
+    const validQuestions: AIGeneratedQuestion[] = [];
+    
+    for (const q of rawQuestions) {
+      if (!q.questionText || !Array.isArray(q.options) || q.options.length !== 4) {
+        continue;
+      }
+      
+      let correctIndex = q.correctAnswer;
+      if (q.correctAnswerText) {
+        const textIndex = q.options.findIndex((opt: string) => 
+          opt.toLowerCase().trim() === q.correctAnswerText.toLowerCase().trim()
+        );
+        if (textIndex !== -1 && textIndex !== correctIndex) {
+          console.log(`Fixed index mismatch: "${q.correctAnswerText}" was at index ${correctIndex}, actually at ${textIndex}`);
+          correctIndex = textIndex;
+        }
+      }
+      
+      if (correctIndex < 0 || correctIndex > 3) continue;
+      if (q.starLevel < 1 || q.starLevel > 10) continue;
+      
+      validQuestions.push({
+        questionText: q.questionText,
+        options: q.options,
+        correctAnswer: correctIndex,
+        starLevel: q.starLevel,
+        isBossQuestion: q.isBossQuestion || false,
+        imageUrl: null
+      });
+    }
+
+    console.log(`Validated ${validQuestions.length} questions`);
+
+    const seenQuestions = new Set<string>();
+    const deduplicatedQuestions = validQuestions.filter(q => {
+      const normalized = q.questionText.toLowerCase()
+        .replace(/[^a-z0-9\s]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      
+      if (seenQuestions.has(normalized)) {
+        return false;
+      }
+      
+      const key = `${q.options[q.correctAnswer]?.toLowerCase()}_${normalized.split(' ').slice(0, 5).join('_')}`;
+      if (seenQuestions.has(key)) {
+        return false;
+      }
+      
+      seenQuestions.add(normalized);
+      seenQuestions.add(key);
+      return true;
+    });
+
+    console.log(`After deduplication: ${deduplicatedQuestions.length} unique questions`);
+
+    if (deduplicatedQuestions.length < 30) {
+      throw new Error(`Generated only ${deduplicatedQuestions.length} questions, need at least 30. Please try again.`);
+    }
+
+    const lvl5 = deduplicatedQuestions.filter(q => q.starLevel === 5);
+    if (lvl5.length > 0) {
+      const lvl5Boss = lvl5.filter(q => q.isBossQuestion);
+      if (lvl5Boss.length !== 1) {
+        lvl5.forEach((q, i) => q.isBossQuestion = i === 0);
+      }
+    }
+    
+    const lvl10 = deduplicatedQuestions.filter(q => q.starLevel === 10);
+    if (lvl10.length > 0) {
+      const lvl10Boss = lvl10.filter(q => q.isBossQuestion);
+      if (lvl10Boss.length !== 1) {
+        lvl10.forEach((q, i) => q.isBossQuestion = i === 0);
+      }
+    }
+
+    console.log(`Successfully generated ${deduplicatedQuestions.length} questions for "${showTitle}"`);
+    return deduplicatedQuestions;
   } catch (error: any) {
     console.error("OpenAI API error:", error.message);
     throw new Error(`Failed to generate AI questions: ${error.message}`);

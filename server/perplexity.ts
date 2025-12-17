@@ -80,6 +80,74 @@ Please be detailed and accurate.`,
   }
 }
 
+export async function searchMovieTVInfo(title: string, type: "movie" | "tv"): Promise<{
+  content: string;
+  citations: string[];
+}> {
+  if (!PERPLEXITY_API_KEY) {
+    console.log("Perplexity API key not configured, skipping enhanced search");
+    return { content: "", citations: [] };
+  }
+
+  const mediaType = type === "movie" ? "movie" : "TV series";
+
+  try {
+    const response = await fetch(PERPLEXITY_API_URL, {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${PERPLEXITY_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "llama-3.1-sonar-large-128k-online",
+        messages: [
+          {
+            role: "system",
+            content: `You are a ${mediaType} expert. Provide detailed, accurate information about ${mediaType}s including main characters, plot details, behind-the-scenes facts, and memorable moments. Focus on factual information that could be used for trivia questions.`,
+          },
+          {
+            role: "user",
+            content: `Provide detailed information about the ${mediaType} "${title}" including:
+1. Main characters and the actors who play them
+2. Key plot points and story arcs (without major spoilers)
+3. Behind-the-scenes facts (director, writers, production details)
+4. Awards and nominations
+5. Memorable quotes and iconic scenes
+6. Character relationships and dynamics
+7. Cultural impact and reception
+8. Interesting trivia and lesser-known facts
+9. ${type === "tv" ? "Episode highlights and season information" : "Box office performance and critical reception"}
+
+Please be detailed and accurate.`,
+          },
+        ],
+        max_tokens: 2000,
+        temperature: 0.2,
+        top_p: 0.9,
+        return_citations: true,
+        stream: false,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error("Perplexity API error:", response.status, errorText);
+      return { content: "", citations: [] };
+    }
+
+    const data: PerplexityResponse = await response.json();
+    const content = data.choices[0]?.message?.content || "";
+    const citations = data.citations || [];
+
+    console.log(`Perplexity search for "${title}" (${type}): ${content.length} chars, ${citations.length} citations`);
+
+    return { content, citations };
+  } catch (error) {
+    console.error("Perplexity search error:", error);
+    return { content: "", citations: [] };
+  }
+}
+
 export async function verifyAnimeAnswer(
   animeName: string,
   question: string,

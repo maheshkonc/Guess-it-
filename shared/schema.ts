@@ -45,7 +45,8 @@ export const shows = pgTable("shows", {
   description: text("description"),
   imageUrl: varchar("image_url", { length: 500 }),
   totalQuestions: integer("total_questions").default(0),
-  malId: integer("mal_id"), // MyAnimeList ID for fetching accurate data
+  malId: integer("mal_id"), // MyAnimeList ID for fetching accurate data (anime)
+  tmdbId: integer("tmdb_id"), // TMDB ID for movies and TV series
   createdAt: timestamp("created_at").defaultNow(),
 });
 
