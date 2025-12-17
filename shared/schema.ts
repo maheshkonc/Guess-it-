@@ -119,6 +119,32 @@ export const quizSessions = pgTable("quiz_sessions", {
   completedAt: timestamp("completed_at"),
 });
 
+// Quotes table for "Who Said What" game
+export const quotes = pgTable("quotes", {
+  id: serial("id").primaryKey(),
+  showId: integer("show_id").notNull().references(() => shows.id),
+  quoteText: text("quote_text").notNull(),
+  characterName: varchar("character_name", { length: 255 }).notNull(),
+  wrongOptions: jsonb("wrong_options").notNull(), // array of 3 wrong character names
+  difficulty: integer("difficulty").notNull().default(1), // 1-10 matching star levels
+  episodeReference: varchar("episode_reference", { length: 255 }), // optional context
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Quote game sessions for tracking progress
+export const quoteGameSessions = pgTable("quote_game_sessions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  showId: integer("show_id").notNull().references(() => shows.id),
+  difficulty: integer("difficulty").notNull().default(1),
+  currentQuoteIndex: integer("current_quote_index").default(0),
+  correctAnswers: integer("correct_answers").default(0),
+  totalQuotes: integer("total_quotes").default(10),
+  isComplete: boolean("is_complete").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
 // Activities table for achievement sharing
 export const activities = pgTable("activities", {
   id: serial("id").primaryKey(),
@@ -213,6 +239,24 @@ export const activitiesRelations = relations(activities, ({ one }) => ({
   }),
 }));
 
+export const quotesRelations = relations(quotes, ({ one }) => ({
+  show: one(shows, {
+    fields: [quotes.showId],
+    references: [shows.id],
+  }),
+}));
+
+export const quoteGameSessionsRelations = relations(quoteGameSessions, ({ one }) => ({
+  user: one(users, {
+    fields: [quoteGameSessions.userId],
+    references: [users.id],
+  }),
+  show: one(shows, {
+    fields: [quoteGameSessions.showId],
+    references: [shows.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -261,6 +305,17 @@ export const insertActivitySchema = createInsertSchema(activities).omit({
   createdAt: true,
 });
 
+export const insertQuoteSchema = createInsertSchema(quotes).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertQuoteGameSessionSchema = createInsertSchema(quoteGameSessions).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -280,3 +335,7 @@ export type Friendship = typeof friendships.$inferSelect;
 export type InsertFriendship = z.infer<typeof insertFriendshipSchema>;
 export type Activity = typeof activities.$inferSelect;
 export type InsertActivity = z.infer<typeof insertActivitySchema>;
+export type Quote = typeof quotes.$inferSelect;
+export type InsertQuote = z.infer<typeof insertQuoteSchema>;
+export type QuoteGameSession = typeof quoteGameSessions.$inferSelect;
+export type InsertQuoteGameSession = z.infer<typeof insertQuoteGameSessionSchema>;

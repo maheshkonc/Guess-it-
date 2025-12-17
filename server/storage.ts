@@ -8,6 +8,8 @@ import {
   quizSessions,
   friendships,
   activities,
+  quotes,
+  quoteGameSessions,
   type User,
   type UpsertUser,
   type Show,
@@ -26,6 +28,10 @@ import {
   type InsertFriendship,
   type Activity,
   type InsertActivity,
+  type Quote,
+  type InsertQuote,
+  type QuoteGameSession,
+  type InsertQuoteGameSession,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, or, ilike } from "drizzle-orm";
@@ -88,6 +94,18 @@ export interface IStorage {
   createActivity(activity: InsertActivity): Promise<Activity>;
   getUserActivities(userId: string, limit?: number): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]>;
   getFriendsActivities(userId: string, limit?: number): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]>;
+
+  // Quote game methods
+  createQuote(quote: InsertQuote): Promise<Quote>;
+  getQuotesByShow(showId: number): Promise<Quote[]>;
+  getQuotesByShowAndDifficulty(showId: number, difficulty: number): Promise<Quote[]>;
+  getRandomQuotesForGame(showId: number, difficulty: number, count: number): Promise<Quote[]>;
+  getQuoteCountByShow(showId: number): Promise<number>;
+  deleteQuotesByShow(showId: number): Promise<number>;
+  createQuoteGameSession(session: InsertQuoteGameSession): Promise<QuoteGameSession>;
+  getActiveQuoteGameSession(userId: string, showId: number, difficulty: number): Promise<QuoteGameSession | undefined>;
+  updateQuoteGameSession(sessionId: number, data: Partial<QuoteGameSession>): Promise<QuoteGameSession | undefined>;
+  completeQuoteGameSession(sessionId: number): Promise<QuoteGameSession | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -525,6 +543,83 @@ export class DatabaseStorage implements IStorage {
       badge: r.badges || undefined,
       show: r.shows || undefined,
     }));
+  }
+
+  // Quote game methods
+  async createQuote(quote: InsertQuote): Promise<Quote> {
+    const [newQuote] = await db.insert(quotes).values(quote).returning();
+    return newQuote;
+  }
+
+  async getQuotesByShow(showId: number): Promise<Quote[]> {
+    return await db.select().from(quotes).where(eq(quotes.showId, showId));
+  }
+
+  async getQuotesByShowAndDifficulty(showId: number, difficulty: number): Promise<Quote[]> {
+    return await db
+      .select()
+      .from(quotes)
+      .where(and(eq(quotes.showId, showId), eq(quotes.difficulty, difficulty)));
+  }
+
+  async getRandomQuotesForGame(showId: number, difficulty: number, count: number): Promise<Quote[]> {
+    return await db
+      .select()
+      .from(quotes)
+      .where(and(eq(quotes.showId, showId), eq(quotes.difficulty, difficulty)))
+      .orderBy(sql`RANDOM()`)
+      .limit(count);
+  }
+
+  async getQuoteCountByShow(showId: number): Promise<number> {
+    const result = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(quotes)
+      .where(eq(quotes.showId, showId));
+    return Number(result[0]?.count || 0);
+  }
+
+  async deleteQuotesByShow(showId: number): Promise<number> {
+    const result = await db.delete(quotes).where(eq(quotes.showId, showId)).returning();
+    return result.length;
+  }
+
+  async createQuoteGameSession(session: InsertQuoteGameSession): Promise<QuoteGameSession> {
+    const [newSession] = await db.insert(quoteGameSessions).values(session).returning();
+    return newSession;
+  }
+
+  async getActiveQuoteGameSession(userId: string, showId: number, difficulty: number): Promise<QuoteGameSession | undefined> {
+    const [session] = await db
+      .select()
+      .from(quoteGameSessions)
+      .where(
+        and(
+          eq(quoteGameSessions.userId, userId),
+          eq(quoteGameSessions.showId, showId),
+          eq(quoteGameSessions.difficulty, difficulty),
+          eq(quoteGameSessions.isComplete, false)
+        )
+      );
+    return session;
+  }
+
+  async updateQuoteGameSession(sessionId: number, data: Partial<QuoteGameSession>): Promise<QuoteGameSession | undefined> {
+    const [updated] = await db
+      .update(quoteGameSessions)
+      .set(data)
+      .where(eq(quoteGameSessions.id, sessionId))
+      .returning();
+    return updated;
+  }
+
+  async completeQuoteGameSession(sessionId: number): Promise<QuoteGameSession | undefined> {
+    const [updated] = await db
+      .update(quoteGameSessions)
+      .set({ isComplete: true, completedAt: new Date() })
+      .where(eq(quoteGameSessions.id, sessionId))
+      .returning();
+    return updated;
   }
 }
 

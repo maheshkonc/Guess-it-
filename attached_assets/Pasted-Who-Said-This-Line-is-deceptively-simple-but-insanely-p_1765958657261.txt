@@ -1,0 +1,147 @@
+Who Said This Line?” is deceptively simple but insanely powerful if done right. Let’s break it down clearly and practically.
+
+What this game is (very simple)
+
+The game shows one famous dialogue from an anime, movie, or TV series.
+The player must guess which character said it.
+
+That’s it.
+No long rules. No learning curve.
+
+Basic Game Flow (Step by Step)
+
+User selects a show
+
+Example: Naruto, One Piece, MCU, Breaking Bad
+
+A dialogue is shown
+
+Text on screen (later: voice clips)
+
+Example:
+
+“I never go back on my word. That’s my nindo.”
+
+User selects the character
+
+4 options (MCQ)
+
+Or type the name (hard mode)
+
+System checks the answer
+
+Correct → celebration
+
+Wrong → funny roast
+
+Next dialogue appears
+
+Continues until level ends
+
+Difficulty Levels (This is where it becomes addictive)
+⭐ 1–2 Star (Easy)
+
+Very famous lines
+
+Main characters only
+
+Clear context
+
+Example
+
+“Plus Ultra!”
+Options:
+
+Deku ✅
+
+Bakugo
+
+Todoroki
+
+All Might
+
+⭐ 3–5 Star (Medium)
+
+Less repeated lines
+
+Side characters included
+
+Example
+
+“A real ninja never gives up.”
+Options:
+
+Jiraiya
+
+Kakashi
+
+Naruto
+
+Iruka
+
+⭐ 6–8 Star (Hard)
+
+Similar sounding characters
+
+Lines spoken once or twice
+
+No hints
+
+Example
+
+“Power is not will, it is the phenomenon of physically making things happen.”
+
+⭐ 9–10 Star (Legend Mode)
+
+Very obscure lines
+
+No options (type answer)
+
+Timer pressure
+
+Maybe even wrong language translation
+
+Example:
+
+“The moment people come to know love, they run the risk of carrying hate.”
+
+Only real fans survive this 😈
+
+Variations to Keep It Fresh (Very Important)
+1️⃣ “Who Did NOT Say This?”
+
+Show 3 characters who said similar lines — 1 who never did.
+
+2️⃣ “Wrong Context Mode” 😂
+
+Show a line said seriously…
+but with funny background or image.
+
+Example:
+Serious line + silly scene = instant laugh.
+
+3️⃣ Speed Mode ⚡
+
+10 dialogues
+
+5 seconds each
+
+No second chances
+
+4️⃣ Voice Mode (Later)
+
+Play audio clip
+
+Guess the character
+
+This hits HARD emotionally.
+
+What makes this game special
+
+Fans remember dialogues more than episodes
+
+Dialogues trigger emotion instantly
+
+Easy to play, hard to master
+
+Works for every fandom: anime, movies, sports, politics (careful 😄)
