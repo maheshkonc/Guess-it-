@@ -233,24 +233,6 @@ export default function Landing() {
         </GameLink>
       </motion.div>
 
-      <motion.div
-        className="absolute bottom-6 left-1/2 transform -translate-x-1/2"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 0.5 }}
-        transition={{ delay: 2, duration: 0.5 }}
-      >
-        <motion.div 
-          className="w-6 h-10 border-2 border-white/30 rounded-full flex justify-center pt-2"
-          animate={{ y: [0, 6, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-        >
-          <motion.div 
-            className="w-1 h-2 bg-white/50 rounded-full"
-            animate={{ opacity: [0.5, 1, 0.5], y: [0, 4, 0] }}
-            transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
-          />
-        </motion.div>
-      </motion.div>
     </div>
   );
 }
