@@ -1,17 +1,21 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { useLocation } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
-import { Quote, Play } from "lucide-react";
+import { Quote, Play, Tv, Sparkles } from "lucide-react";
 import fantasyBg from "@assets/image_1765898623704.png";
 
 export default function WhoSaidWhatHome() {
   const { user } = useAuth();
   const [, navigate] = useLocation();
+  const [selectedCategory, setSelectedCategory] = useState<"anime" | "tv-movies" | null>(null);
 
   const handlePlay = () => {
-    navigate("/who-said-what/play");
+    if (selectedCategory) {
+      navigate(`/who-said-what/play?category=${selectedCategory}`);
+    }
   };
 
   return (
@@ -58,23 +62,55 @@ export default function WhoSaidWhatHome() {
             </div>
 
             <motion.div
+              className="space-y-4"
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ delay: 0.3, duration: 0.3 }}
+            >
+              <p className="text-sm text-muted-foreground">Choose a category:</p>
+              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                <Button
+                  variant={selectedCategory === "anime" ? "default" : "outline"}
+                  size="lg"
+                  className="gap-3 px-6 py-5"
+                  onClick={() => setSelectedCategory("anime")}
+                  data-testid="button-category-anime"
+                >
+                  <Sparkles className="w-5 h-5" />
+                  Anime
+                </Button>
+                <Button
+                  variant={selectedCategory === "tv-movies" ? "default" : "outline"}
+                  size="lg"
+                  className="gap-3 px-6 py-5"
+                  onClick={() => setSelectedCategory("tv-movies")}
+                  data-testid="button-category-tv-movies"
+                >
+                  <Tv className="w-5 h-5" />
+                  TV Series & Movies
+                </Button>
+              </div>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: selectedCategory ? 1 : 0.5 }}
+              transition={{ duration: 0.2 }}
             >
               <Button
                 size="lg"
                 className="gap-3 text-lg px-8 py-6"
                 onClick={handlePlay}
+                disabled={!selectedCategory}
                 data-testid="button-play"
               >
                 <Play className="w-6 h-6" />
-                Play
+                Start Game
               </Button>
             </motion.div>
 
             <p className="text-sm text-muted-foreground">
-              Answer 10 questions from random shows
+              Answer 10 questions from random {selectedCategory === "anime" ? "anime" : selectedCategory === "tv-movies" ? "TV & movie" : ""} shows
             </p>
           </motion.div>
         </div>

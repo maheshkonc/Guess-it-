@@ -100,7 +100,7 @@ export interface IStorage {
   getQuotesByShow(showId: number): Promise<Quote[]>;
   getQuotesByShowAndDifficulty(showId: number, difficulty: number): Promise<Quote[]>;
   getRandomQuotesForGame(showId: number, difficulty: number, count: number): Promise<Quote[]>;
-  getRandomQuotesFromAnyShow(count: number): Promise<Quote[]>;
+  getRandomQuotesFromAnyShow(count: number, category?: "anime" | "tv-movies"): Promise<Quote[]>;
   getQuoteCountByShow(showId: number): Promise<number>;
   getAllQuoteCounts(): Promise<{ showId: number; count: number }[]>;
   deleteQuotesByShow(showId: number): Promise<number>;
@@ -573,12 +573,38 @@ export class DatabaseStorage implements IStorage {
       .limit(count);
   }
 
-  async getRandomQuotesFromAnyShow(count: number): Promise<Quote[]> {
-    return await db
-      .select()
+  async getRandomQuotesFromAnyShow(count: number, category?: "anime" | "tv-movies"): Promise<Quote[]> {
+    if (!category) {
+      return await db
+        .select()
+        .from(quotes)
+        .orderBy(sql`RANDOM()`)
+        .limit(count);
+    }
+
+    // Filter by category through shows table
+    const categoryFilter = category === "anime" 
+      ? eq(shows.category, "anime")
+      : or(eq(shows.category, "movie"), eq(shows.category, "tv_series"));
+
+    const result = await db
+      .select({
+        id: quotes.id,
+        showId: quotes.showId,
+        quoteText: quotes.quoteText,
+        characterName: quotes.characterName,
+        wrongOptions: quotes.wrongOptions,
+        difficulty: quotes.difficulty,
+        episodeReference: quotes.episodeReference,
+        createdAt: quotes.createdAt,
+      })
       .from(quotes)
+      .innerJoin(shows, eq(quotes.showId, shows.id))
+      .where(categoryFilter!)
       .orderBy(sql`RANDOM()`)
       .limit(count);
+
+    return result;
   }
 
   async getQuoteCountByShow(showId: number): Promise<number> {

@@ -951,7 +951,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/quote-game/start-random", isAuthenticated, async (req: any, res) => {
     try {
-      const quotesList = await storage.getRandomQuotesFromAnyShow(10);
+      const { category } = req.body;
+      const validCategory = category === "anime" || category === "tv-movies" ? category : undefined;
+      
+      const quotesList = await storage.getRandomQuotesFromAnyShow(10, validCategory);
       
       if (quotesList.length === 0) {
         return res.status(400).json({ message: "No quotes available" });

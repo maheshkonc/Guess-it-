@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { useLocation } from "wouter";
+import { useLocation, useSearch } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
 import { Navbar } from "@/components/Navbar";
@@ -19,7 +19,15 @@ import { motion, AnimatePresence } from "framer-motion";
 export default function WhoSaidWhatPlay() {
   const { user, isLoading: authLoading, isAuthenticated } = useAuth();
   const [, navigate] = useLocation();
+  const searchString = useSearch();
   const { toast } = useToast();
+  
+  // Get category from URL params
+  const category = useMemo(() => {
+    const params = new URLSearchParams(searchString);
+    const cat = params.get("category");
+    return cat === "anime" || cat === "tv-movies" ? cat : null;
+  }, [searchString]);
 
   const [currentQuoteIndex, setCurrentQuoteIndex] = useState(0);
   const [correctAnswers, setCorrectAnswers] = useState(0);
@@ -42,9 +50,18 @@ export default function WhoSaidWhatPlay() {
     }
   }, [isAuthenticated, authLoading, toast]);
 
+  // Redirect if no category selected
+  useEffect(() => {
+    if (!category && !authLoading) {
+      navigate("/who-said-what");
+    }
+  }, [category, authLoading, navigate]);
+
+  const categoryLabel = category === "anime" ? "Anime" : "TV & Movies";
+
   const startGameMutation = useMutation({
     mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/quote-game/start-random", {});
+      const res = await apiRequest("POST", "/api/quote-game/start-random", { category });
       return res.json();
     },
     onSuccess: (data) => {
@@ -180,7 +197,7 @@ export default function WhoSaidWhatPlay() {
               <h2 className="font-display font-bold text-lg" data-testid="text-page-title">
                 Who Said What?
               </h2>
-              <p className="text-sm text-muted-foreground">Guess the character!</p>
+              <p className="text-sm text-muted-foreground">{categoryLabel}</p>
             </div>
 
             <div className="w-20" />
