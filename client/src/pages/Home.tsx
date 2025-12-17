@@ -71,7 +71,7 @@ export default function Home() {
       />
       <div className="fixed inset-0 z-0 bg-gradient-to-b from-background/80 via-background/60 to-background" />
       
-      <Navbar user={user} />
+      <Navbar user={user ?? undefined} />
 
       <main className="pt-24 pb-16 px-4 sm:px-8 relative z-10">
         <div className="max-w-7xl mx-auto">

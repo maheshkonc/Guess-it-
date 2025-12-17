@@ -983,6 +983,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/quotes/all-counts", async (req, res) => {
+    try {
+      const counts = await storage.getAllQuoteCounts();
+      res.json(counts);
+    } catch (error) {
+      console.error("Error fetching all quote counts:", error);
+      res.status(500).json({ message: "Failed to fetch quote counts" });
+    }
+  });
+
   // Mind Reading game endpoints
   app.post("/api/mind-reading/ask", async (req, res) => {
     try {

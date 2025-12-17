@@ -208,6 +208,29 @@ export default function Landing() {
         <GameLink href="/mind-reading" isAuth={isAuthenticated} testId="link-mind-reading" index={1}>
           Mind Reading
         </GameLink>
+
+        <motion.div 
+          className="flex items-center justify-center gap-3"
+          initial={{ opacity: 0, scaleX: 0 }}
+          animate={{ opacity: 1, scaleX: 1 }}
+          transition={{ delay: 1.4, duration: 0.6 }}
+        >
+          <motion.div 
+            className="w-2 h-2 rounded-full bg-purple-400/60"
+            animate={{ scale: [1, 1.3, 1], opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 2, repeat: Infinity }}
+          />
+          <div className="w-20 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent" />
+          <motion.div 
+            className="w-2 h-2 rounded-full bg-blue-400/60"
+            animate={{ scale: [1, 1.3, 1], opacity: [0.6, 1, 0.6] }}
+            transition={{ duration: 2, repeat: Infinity, delay: 0.5 }}
+          />
+        </motion.div>
+
+        <GameLink href="/who-said-what" isAuth={isAuthenticated} testId="link-who-said-what" index={2}>
+          Who Said What
+        </GameLink>
       </motion.div>
 
       <motion.div

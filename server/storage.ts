@@ -101,6 +101,7 @@ export interface IStorage {
   getQuotesByShowAndDifficulty(showId: number, difficulty: number): Promise<Quote[]>;
   getRandomQuotesForGame(showId: number, difficulty: number, count: number): Promise<Quote[]>;
   getQuoteCountByShow(showId: number): Promise<number>;
+  getAllQuoteCounts(): Promise<{ showId: number; count: number }[]>;
   deleteQuotesByShow(showId: number): Promise<number>;
   createQuoteGameSession(session: InsertQuoteGameSession): Promise<QuoteGameSession>;
   getActiveQuoteGameSession(userId: string, showId: number, difficulty: number): Promise<QuoteGameSession | undefined>;
@@ -577,6 +578,17 @@ export class DatabaseStorage implements IStorage {
       .from(quotes)
       .where(eq(quotes.showId, showId));
     return Number(result[0]?.count || 0);
+  }
+
+  async getAllQuoteCounts(): Promise<{ showId: number; count: number }[]> {
+    const result = await db
+      .select({
+        showId: quotes.showId,
+        count: sql<number>`count(*)`,
+      })
+      .from(quotes)
+      .groupBy(quotes.showId);
+    return result.map((r) => ({ showId: r.showId, count: Number(r.count) }));
   }
 
   async deleteQuotesByShow(showId: number): Promise<number> {
