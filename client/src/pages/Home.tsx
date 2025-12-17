@@ -51,6 +51,10 @@ export default function Home() {
     navigate(`/quiz/${showId}`);
   };
 
+  const handleSelectQuoteGame = (showId: number) => {
+    navigate(`/who-said-what/${showId}`);
+  };
+
   const totalStars =
     progressData?.reduce((sum, p) => sum + (p.currentStarLevel || 0), 0) || 0;
 
@@ -144,6 +148,7 @@ export default function Home() {
                   show={show}
                   progress={progressMap.get(show.id)}
                   onSelect={handleSelectShow}
+                  onSelectQuoteGame={handleSelectQuoteGame}
                 />
               ))}
             </div>
