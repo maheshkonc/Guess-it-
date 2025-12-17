@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { useAuth } from "@/hooks/useAuth";
-import landingBg from "@assets/image_1765903992679.png";
+import landingBg from "@assets/stock_images/dark_night_sky_stars_30756e9a.jpg";
 
 function FloatingParticle({ delay, duration, x, size }: { delay: number; duration: number; x: number; size: number }) {
   return (
