@@ -1,4 +1,8 @@
-const TMDB_BASE_URL = "https://api.themoviedb.org/3";
+const TMDB_BASE_URL_DIRECT = "https://api.themoviedb.org/3";
+// Use allorigins proxy to bypass ISP blocking in development
+const CORS_PROXY = "https://api.allorigins.win/raw?url=";
+const USE_PROXY = process.env.NODE_ENV === "development";
+const TMDB_BASE_URL = TMDB_BASE_URL_DIRECT; // Legacy, kept for compatibility
 const TMDB_API_KEY = process.env.TMDB_API_KEY || "";
 
 interface TMDBSearchResult {
@@ -91,26 +95,52 @@ export interface TMDBShowData {
   type: "movie" | "tv";
 }
 
-async function tmdbFetch<T>(endpoint: string): Promise<T | null> {
+async function tmdbFetch<T>(endpoint: string, retries = 3): Promise<T | null> {
   if (!TMDB_API_KEY) {
     console.error("TMDB API key not configured");
     return null;
   }
 
-  try {
-    const url = `${TMDB_BASE_URL}${endpoint}${endpoint.includes("?") ? "&" : "?"}api_key=${TMDB_API_KEY}`;
-    const response = await fetch(url);
+  // Build the full TMDB URL
+  const tmdbUrl = `${TMDB_BASE_URL_DIRECT}${endpoint}${endpoint.includes("?") ? "&" : "?"}api_key=${TMDB_API_KEY}`;
 
-    if (!response.ok) {
-      console.error(`TMDB API error: ${response.status}`);
-      return null;
+  // List of proxies to try
+  const proxies = USE_PROXY ? [
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(tmdbUrl)}`,
+    `https://corsproxy.io/?${encodeURIComponent(tmdbUrl)}`,
+    tmdbUrl // Try direct as last resort
+  ] : [tmdbUrl];
+
+  for (let attempt = 0; attempt < retries; attempt++) {
+    for (const proxyUrl of proxies) {
+      try {
+        console.log(`Fetching TMDB (attempt ${attempt + 1}): ${endpoint}`);
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+
+        const response = await fetch(proxyUrl, { signal: controller.signal });
+        clearTimeout(timeout);
+
+        if (!response.ok) {
+          console.error(`TMDB API error: ${response.status} from ${proxyUrl.split('?')[0]}`);
+          continue;
+        }
+
+        const data = await response.json();
+        return data as T;
+      } catch (error: any) {
+        console.error(`TMDB fetch error: ${error.message}`);
+        continue;
+      }
     }
-
-    return await response.json();
-  } catch (error) {
-    console.error("TMDB fetch error:", error);
-    return null;
+    // Wait before retrying
+    if (attempt < retries - 1) {
+      await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1)));
+    }
   }
+
+  console.error(`All TMDB fetch attempts failed for ${endpoint}`);
+  return null;
 }
 
 export async function searchMovies(query: string, limit = 10): Promise<TMDBSearchResult[]> {
@@ -164,7 +194,7 @@ export async function getTVKeywords(tmdbId: number): Promise<string[]> {
 export async function getTVSeasons(tmdbId: number): Promise<TMDBSeason[]> {
   const details = await getTVDetails(tmdbId);
   if (!details) return [];
-  
+
   const seasonsData = await tmdbFetch<{ seasons: TMDBSeason[] }>(`/tv/${tmdbId}`);
   return seasonsData?.seasons || [];
 }

@@ -1,5 +1,6 @@
 import { motion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
+import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import landingBg from "@assets/stock_images/dark_night_sky_stars_30756e9a.jpg";
 
@@ -26,6 +27,18 @@ function FloatingParticle({ delay, duration, x, size }: { delay: number; duratio
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
+  const [, setLocation] = useLocation();
+
+  // Handle post-auth redirect
+  useEffect(() => {
+    if (isAuthenticated) {
+      const redirectUrl = sessionStorage.getItem('authRedirect');
+      if (redirectUrl) {
+        sessionStorage.removeItem('authRedirect');
+        setLocation(redirectUrl);
+      }
+    }
+  }, [isAuthenticated, setLocation]);
 
   const particles = Array.from({ length: 15 }, (_, i) => ({
     id: i,
@@ -72,6 +85,14 @@ export default function Landing() {
   };
 
   const GameLink = ({ href, isAuth, children, testId, index }: { href: string; isAuth: boolean; children: string; testId: string; index: number }) => {
+    const handleUnauthClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
+      e.preventDefault();
+      // Store the intended redirect URL in sessionStorage
+      sessionStorage.setItem('authRedirect', href);
+      // Redirect to Google OAuth
+      window.location.href = '/api/auth/google';
+    };
+
     const content = (
       <motion.span
         className="block font-display font-bold text-4xl sm:text-5xl md:text-6xl text-white cursor-pointer px-8 py-4 rounded-lg relative"
@@ -112,7 +133,7 @@ export default function Landing() {
 
     return (
       <motion.div variants={itemVariants}>
-        <a href={`/api/login?redirect=${href}`}>{content}</a>
+        <a href="#" onClick={handleUnauthClick}>{content}</a>
       </motion.div>
     );
   };

@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/hooks/useAuth";
 import NotFound from "@/pages/not-found";
 import Landing from "@/pages/Landing";
+import Login from "@/pages/Login";
 import Home from "@/pages/Home";
 import Quiz from "@/pages/Quiz";
 import Leaderboard from "@/pages/Leaderboard";
@@ -27,6 +28,7 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Landing} />
+      <Route path="/login" component={Login} />
       <Route path="/leaderboard" component={Leaderboard} />
       {isAuthenticated && (
         <>
@@ -58,3 +60,4 @@ function App() {
 }
 
 export default App;
+

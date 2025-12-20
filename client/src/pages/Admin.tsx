@@ -163,6 +163,17 @@ interface JikanAnime {
   year: number | null;
 }
 
+interface TMDBResult {
+  id: number;
+  title?: string;
+  name?: string;
+  overview: string;
+  poster_path: string | null;
+  release_date?: string;
+  first_air_date?: string;
+  vote_average: number;
+}
+
 function ShowsManager() {
   const { toast } = useToast();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -171,12 +182,20 @@ function ShowsManager() {
   const [malSearchQuery, setMalSearchQuery] = useState("");
   const [malSearchResults, setMalSearchResults] = useState<JikanAnime[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  
+  // TMDB linking state
+  const [tmdbDialogShow, setTmdbDialogShow] = useState<Show | null>(null);
+  const [tmdbSearchQuery, setTmdbSearchQuery] = useState("");
+  const [tmdbSearchResults, setTmdbSearchResults] = useState<TMDBResult[]>([]);
+  const [isTmdbSearching, setIsTmdbSearching] = useState(false);
+  
   const [formData, setFormData] = useState({
     title: "",
     category: "anime",
     description: "",
     imageUrl: "",
   });
+
 
   const { data: shows, isLoading } = useQuery<Show[]>({
     queryKey: ["/api/shows"],
@@ -236,6 +255,21 @@ function ShowsManager() {
     },
   });
 
+  const linkTmdbMutation = useMutation({
+    mutationFn: ({ showId, tmdbId }: { showId: number; tmdbId: number }) =>
+      apiRequest("POST", `/api/admin/shows/${showId}/link-tmdb`, { tmdbId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shows"] });
+      setTmdbDialogShow(null);
+      setTmdbSearchResults([]);
+      setTmdbSearchQuery("");
+      toast({ title: "Linked to TMDB successfully" });
+    },
+    onError: () => {
+      toast({ title: "Failed to link to TMDB", variant: "destructive" });
+    },
+  });
+
   const generateQuestionsMutation = useMutation({
     mutationFn: (showId: number) =>
       apiRequest("POST", `/api/admin/shows/${showId}/generate-questions`),
@@ -286,6 +320,24 @@ function ShowsManager() {
       toast({ title: "Search failed", variant: "destructive" });
     } finally {
       setIsSearching(false);
+    }
+  };
+
+  const handleTmdbSearch = async () => {
+    if (!tmdbSearchQuery.trim() || !tmdbDialogShow) return;
+    setIsTmdbSearching(true);
+    try {
+      const isMovie = tmdbDialogShow.category === "movie";
+      const endpoint = isMovie ? "/api/tmdb/search/movies" : "/api/tmdb/search/tv";
+      const response = await fetch(`${endpoint}?q=${encodeURIComponent(tmdbSearchQuery)}`);
+      if (response.ok) {
+        const results = await response.json();
+        setTmdbSearchResults(results);
+      }
+    } catch (error) {
+      toast({ title: "TMDB search failed", variant: "destructive" });
+    } finally {
+      setIsTmdbSearching(false);
     }
   };
 
@@ -452,6 +504,17 @@ function ShowsManager() {
                         </Badge>
                       )
                     )}
+                    {(show.category === "movie" || show.category === "tv_series") && (
+                      show.tmdbId ? (
+                        <Badge variant="outline" className="text-green-600 border-green-600">
+                          TMDB: {show.tmdbId}
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="text-amber-600 border-amber-600">
+                          No TMDB Link
+                        </Badge>
+                      )
+                    )}
                   </div>
                 </div>
               </div>
@@ -471,6 +534,38 @@ function ShowsManager() {
                       Link MAL
                     </Button>
                     {show.malId && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => generateQuestionsMutation.mutate(show.id)}
+                        disabled={generateQuestionsMutation.isPending}
+                        data-testid={`button-generate-questions-${show.id}`}
+                      >
+                        {generateQuestionsMutation.isPending ? (
+                          <Loader2 className="w-4 h-4 mr-1 animate-spin" />
+                        ) : (
+                          <Sparkles className="w-4 h-4 mr-1" />
+                        )}
+                        Generate Q's
+                      </Button>
+                    )}
+                  </>
+                )}
+                {(show.category === "movie" || show.category === "tv_series") && (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setTmdbDialogShow(show);
+                        setTmdbSearchQuery(show.title);
+                      }}
+                      data-testid={`button-link-tmdb-${show.id}`}
+                    >
+                      <LinkIcon className="w-4 h-4 mr-1" />
+                      Link TMDB
+                    </Button>
+                    {show.tmdbId && (
                       <Button
                         size="sm"
                         variant="outline"
@@ -594,6 +689,103 @@ function ShowsManager() {
             {malSearchResults.length === 0 && !isSearching && (
               <p className="text-center text-muted-foreground py-8">
                 Search for an anime to link it to this show
+              </p>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* TMDB Linking Dialog */}
+      <Dialog open={!!tmdbDialogShow} onOpenChange={(open) => {
+        if (!open) {
+          setTmdbDialogShow(null);
+          setTmdbSearchResults([]);
+          setTmdbSearchQuery("");
+        }
+      }}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Link to TMDB ({tmdbDialogShow?.category === "movie" ? "Movie" : "TV Series"})</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="flex gap-2">
+              <Input
+                value={tmdbSearchQuery}
+                onChange={(e) => setTmdbSearchQuery(e.target.value)}
+                placeholder={`Search ${tmdbDialogShow?.category === "movie" ? "movies" : "TV shows"} on TMDB...`}
+                onKeyDown={(e) => e.key === "Enter" && handleTmdbSearch()}
+                data-testid="input-tmdb-search"
+              />
+              <Button 
+                onClick={handleTmdbSearch} 
+                disabled={isTmdbSearching}
+                data-testid="button-tmdb-search"
+              >
+                {isTmdbSearching ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4" />
+                )}
+              </Button>
+            </div>
+            
+            {tmdbSearchResults.length > 0 && (
+              <div className="max-h-80 overflow-y-auto space-y-2">
+                {tmdbSearchResults.map((result) => (
+                  <div
+                    key={result.id}
+                    className="flex items-center gap-3 p-3 rounded-lg bg-muted/50 hover-elevate cursor-pointer"
+                    onClick={() => {
+                      if (tmdbDialogShow) {
+                        linkTmdbMutation.mutate({ 
+                          showId: tmdbDialogShow.id, 
+                          tmdbId: result.id 
+                        });
+                      }
+                    }}
+                    data-testid={`tmdb-result-${result.id}`}
+                  >
+                    {result.poster_path ? (
+                      <img
+                        src={`https://image.tmdb.org/t/p/w92${result.poster_path}`}
+                        alt={result.title || result.name || ""}
+                        className="w-12 h-16 object-cover rounded"
+                      />
+                    ) : (
+                      <div className="w-12 h-16 bg-muted rounded flex items-center justify-center">
+                        <span className="text-xs text-muted-foreground">No img</span>
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium truncate">
+                        {result.title || result.name}
+                      </p>
+                      <p className="text-sm text-muted-foreground line-clamp-2">
+                        {result.overview?.slice(0, 100)}...
+                      </p>
+                      <div className="flex items-center gap-2 mt-1">
+                        <Badge variant="outline">TMDB ID: {result.id}</Badge>
+                        {result.vote_average > 0 && (
+                          <Badge variant="secondary">Rating: {result.vote_average.toFixed(1)}</Badge>
+                        )}
+                        {(result.release_date || result.first_air_date) && (
+                          <span className="text-xs text-muted-foreground">
+                            {(result.release_date || result.first_air_date)?.split("-")[0]}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    {linkTmdbMutation.isPending && (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            
+            {tmdbSearchResults.length === 0 && !isTmdbSearching && (
+              <p className="text-center text-muted-foreground py-8">
+                Search for a {tmdbDialogShow?.category === "movie" ? "movie" : "TV show"} to link it
               </p>
             )}
           </div>
