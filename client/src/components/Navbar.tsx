@@ -13,7 +13,7 @@ import { Link, useLocation } from "wouter";
 import type { User as UserType } from "@shared/schema";
 
 interface NavbarProps {
-  user?: UserType | null;
+  user?: UserType;
 }
 
 export function Navbar({ user }: NavbarProps) {

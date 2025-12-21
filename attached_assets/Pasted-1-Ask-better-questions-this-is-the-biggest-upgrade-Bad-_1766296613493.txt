@@ -1,0 +1,202 @@
+1️⃣ Ask better questions (this is the biggest upgrade)
+❌ Bad agent
+
+Asks random questions
+
+Wastes turns
+
+Feels dumb
+
+✅ Better agent
+
+Asks questions that eliminate many options at once
+
+Example
+
+Instead of asking:
+
+“Is the character strong?”
+
+Ask:
+
+“Is the character human?”
+
+Because:
+
+One question removes 50%+ possibilities
+
+How to do this better
+
+Start with broad questions
+
+Move to specific questions later
+
+Good order
+
+Category (human / animal / object)
+
+Fiction or real?
+
+Anime / movie / TV?
+
+Main character or side character?
+
+Powers? Weapons? Personality?
+
+Think like a detective, not a chatterbox.
+
+2️⃣ Limit the number of questions (confidence matters)
+
+People trust agents that are bold, not endless.
+
+Rules that help:
+
+Max 15 questions for easy mode
+
+Max 10 for hard mode
+
+Fewer questions = higher score
+
+This makes the agent feel smart, even if it’s wrong sometimes.
+
+3️⃣ Use “I don’t know” intelligently
+
+Users often don’t know answers.
+
+❌ Bad behavior
+
+Treats “I don’t know” like “No”
+
+✅ Smart behavior
+
+Skip that attribute
+
+Ask a different angle question
+
+This avoids wrong eliminations.
+
+4️⃣ Learn from wrong guesses (VERY important)
+
+This is how your agent actually improves.
+
+When the agent guesses wrong:
+
+Ask ONE follow-up question:
+
+“Who were you thinking of?”
+
+Then store:
+
+Final correct answer
+
+Questions asked
+
+Answers given
+
+Next time someone thinks of the same thing:
+👉 The agent reaches it faster
+
+This makes users feel:
+
+“Oh wow, it’s learning.”
+
+5️⃣ Track which questions work best
+
+Over time, you’ll see:
+
+Some questions are very useful
+
+Some questions confuse users
+
+Improve by:
+
+Asking high-success questions earlier
+
+Removing low-value questions
+
+This alone can improve accuracy massively.
+
+6️⃣ Adjust difficulty dynamically
+
+Make the agent feel alive.
+
+If user answers quickly & confidently:
+
+Ask harder, more specific questions
+
+If user hesitates or uses “maybe” often:
+
+Switch to simpler questions
+
+Now the agent feels empathetic, not robotic.
+
+7️⃣ Use probabilities (simple version)
+
+You don’t need hardcore math.
+
+Just:
+
+Give each possible answer a “confidence score”
+
+Increase score when answers match
+
+Decrease when they don’t
+
+When one option crosses a threshold:
+👉 Guess.
+
+This avoids waiting too long.
+
+8️⃣ Personality matters more than accuracy 😄
+
+This is underrated.
+
+If the agent:
+
+Admits mistakes
+
+Makes jokes
+
+Sounds confident but humble
+
+Users forgive wrong guesses.
+
+Example:
+
+“Okay, you outsmarted me. Respect.”
+
+That’s a win.
+
+9️⃣ Add categories slowly (don’t mix too much)
+
+Start with:
+
+Anime characters only
+
+Then add:
+
+Movies
+
+TV
+
+Animals
+
+Objects
+
+Too many mixed domains early = confusion.
+
+10️⃣ Measure the right things
+
+Don’t obsess over accuracy alone.
+
+Track:
+
+Avg number of questions
+
+How often users replay
+
+How often they try to trick it
+
+Share rate (“Try this game”)
+
+If users try to fool it → you’ve won

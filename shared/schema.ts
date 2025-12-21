@@ -24,11 +24,10 @@ export const sessions = pgTable(
   (table) => [index("IDX_session_expire").on(table.expire)],
 );
 
-// Users table
+// Users table for Replit Auth
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   email: varchar("email").unique(),
-  googleId: varchar("google_id").unique(), // Google OAuth ID
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
@@ -258,6 +257,46 @@ export const quoteGameSessionsRelations = relations(quoteGameSessions, ({ one })
   }),
 }));
 
+// Mind reading sessions table for tracking game sessions
+export const mindReadingSessions = pgTable("mind_reading_sessions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
+  category: varchar("category", { length: 50 }).notNull(), // character, animal, object
+  questionHistory: jsonb("question_history").notNull(), // array of {question, answer}
+  aiGuess: varchar("ai_guess", { length: 500 }),
+  wasCorrect: boolean("was_correct"),
+  questionCount: integer("question_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  completedAt: timestamp("completed_at"),
+});
+
+// Mind reading feedback for learning
+export const mindReadingFeedback = pgTable("mind_reading_feedback", {
+  id: serial("id").primaryKey(),
+  sessionId: integer("session_id").references(() => mindReadingSessions.id),
+  actualAnswer: varchar("actual_answer", { length: 500 }).notNull(),
+  category: varchar("category", { length: 50 }).notNull(),
+  questionHistory: jsonb("question_history").notNull(),
+  aiGuess: varchar("ai_guess", { length: 500 }),
+  signature: varchar("signature", { length: 255 }), // hash of early Q&A for similarity matching
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const mindReadingSessionsRelations = relations(mindReadingSessions, ({ one, many }) => ({
+  user: one(users, {
+    fields: [mindReadingSessions.userId],
+    references: [users.id],
+  }),
+  feedback: many(mindReadingFeedback),
+}));
+
+export const mindReadingFeedbackRelations = relations(mindReadingFeedback, ({ one }) => ({
+  session: one(mindReadingSessions, {
+    fields: [mindReadingFeedback.sessionId],
+    references: [mindReadingSessions.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -317,6 +356,17 @@ export const insertQuoteGameSessionSchema = createInsertSchema(quoteGameSessions
   completedAt: true,
 });
 
+export const insertMindReadingSessionSchema = createInsertSchema(mindReadingSessions).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export const insertMindReadingFeedbackSchema = createInsertSchema(mindReadingFeedback).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -340,3 +390,7 @@ export type Quote = typeof quotes.$inferSelect;
 export type InsertQuote = z.infer<typeof insertQuoteSchema>;
 export type QuoteGameSession = typeof quoteGameSessions.$inferSelect;
 export type InsertQuoteGameSession = z.infer<typeof insertQuoteGameSessionSchema>;
+export type MindReadingSession = typeof mindReadingSessions.$inferSelect;
+export type InsertMindReadingSession = z.infer<typeof insertMindReadingSessionSchema>;
+export type MindReadingFeedback = typeof mindReadingFeedback.$inferSelect;
+export type InsertMindReadingFeedback = z.infer<typeof insertMindReadingFeedbackSchema>;

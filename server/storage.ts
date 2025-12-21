@@ -10,6 +10,8 @@ import {
   activities,
   quotes,
   quoteGameSessions,
+  mindReadingSessions,
+  mindReadingFeedback,
   type User,
   type UpsertUser,
   type Show,
@@ -32,6 +34,10 @@ import {
   type InsertQuote,
   type QuoteGameSession,
   type InsertQuoteGameSession,
+  type MindReadingSession,
+  type InsertMindReadingSession,
+  type MindReadingFeedback,
+  type InsertMindReadingFeedback,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, desc, sql, or, ilike } from "drizzle-orm";
@@ -108,6 +114,13 @@ export interface IStorage {
   getActiveQuoteGameSession(userId: string, showId: number, difficulty: number): Promise<QuoteGameSession | undefined>;
   updateQuoteGameSession(sessionId: number, data: Partial<QuoteGameSession>): Promise<QuoteGameSession | undefined>;
   completeQuoteGameSession(sessionId: number): Promise<QuoteGameSession | undefined>;
+
+  // Mind reading methods
+  createMindReadingSession(session: InsertMindReadingSession): Promise<MindReadingSession>;
+  updateMindReadingSession(sessionId: number, data: Partial<MindReadingSession>): Promise<MindReadingSession | undefined>;
+  createMindReadingFeedback(feedback: InsertMindReadingFeedback): Promise<MindReadingFeedback>;
+  getSimilarFeedback(category: string, signature: string, limit?: number): Promise<MindReadingFeedback[]>;
+  getFeedbackByCategory(category: string, limit?: number): Promise<MindReadingFeedback[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -116,30 +129,10 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.googleId, googleId));
-    return user;
-  }
-
-  async getUserByEmail(email: string): Promise<User | undefined> {
-    const [user] = await db.select().from(users).where(eq(users.email, email));
-    return user;
-  }
-
-  async updateUserGoogleId(userId: string, googleId: string): Promise<User | undefined> {
-    const [updated] = await db
-      .update(users)
-      .set({ googleId, updatedAt: new Date() })
-      .where(eq(users.id, userId))
-      .returning();
-    return updated;
-  }
-
-
   async upsertUser(userData: UpsertUser): Promise<User> {
     const existingUsers = await db.select({ count: sql<number>`count(*)` }).from(users);
     const isFirstUser = Number(existingUsers[0].count) === 0;
-
+    
     const [user] = await db
       .insert(users)
       .values({
@@ -171,7 +164,6 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(users)
-      .where(sql`${users.email} NOT LIKE '%@fanquiz.guest'`)
       .orderBy(desc(users.totalStars))
       .limit(limit);
   }
@@ -547,7 +539,7 @@ export class DatabaseStorage implements IStorage {
   async getFriendsActivities(userId: string, limit: number = 50): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]> {
     const friends = await this.getFriends(userId);
     const friendIds = friends.map((f) => f.id);
-
+    
     if (friendIds.length === 0) return [];
 
     const results = await db
@@ -604,7 +596,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Filter by category through shows table
-    const categoryFilter = category === "anime"
+    const categoryFilter = category === "anime" 
       ? eq(shows.category, "anime")
       : or(eq(shows.category, "movie"), eq(shows.category, "tv_series"));
 
@@ -688,6 +680,44 @@ export class DatabaseStorage implements IStorage {
       .where(eq(quoteGameSessions.id, sessionId))
       .returning();
     return updated;
+  }
+
+  // Mind reading methods
+  async createMindReadingSession(session: InsertMindReadingSession): Promise<MindReadingSession> {
+    const [newSession] = await db.insert(mindReadingSessions).values(session).returning();
+    return newSession;
+  }
+
+  async updateMindReadingSession(sessionId: number, data: Partial<MindReadingSession>): Promise<MindReadingSession | undefined> {
+    const [updated] = await db
+      .update(mindReadingSessions)
+      .set({ ...data, completedAt: new Date() })
+      .where(eq(mindReadingSessions.id, sessionId))
+      .returning();
+    return updated;
+  }
+
+  async createMindReadingFeedback(feedback: InsertMindReadingFeedback): Promise<MindReadingFeedback> {
+    const [newFeedback] = await db.insert(mindReadingFeedback).values(feedback).returning();
+    return newFeedback;
+  }
+
+  async getSimilarFeedback(category: string, signature: string, limit: number = 5): Promise<MindReadingFeedback[]> {
+    return await db
+      .select()
+      .from(mindReadingFeedback)
+      .where(and(eq(mindReadingFeedback.category, category), eq(mindReadingFeedback.signature, signature)))
+      .orderBy(desc(mindReadingFeedback.createdAt))
+      .limit(limit);
+  }
+
+  async getFeedbackByCategory(category: string, limit: number = 20): Promise<MindReadingFeedback[]> {
+    return await db
+      .select()
+      .from(mindReadingFeedback)
+      .where(eq(mindReadingFeedback.category, category))
+      .orderBy(desc(mindReadingFeedback.createdAt))
+      .limit(limit);
   }
 }
 
