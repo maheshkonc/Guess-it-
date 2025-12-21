@@ -49,6 +49,9 @@ export interface IStorage {
   getLeaderboard(limit?: number): Promise<User[]>;
   getAllUsers(): Promise<User[]>;
   updateUserAdmin(userId: string, isAdmin: boolean): Promise<User | undefined>;
+  getUserByGoogleId(googleId: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  updateUserGoogleId(userId: string, googleId: string): Promise<User | undefined>;
 
   getAllShows(): Promise<Show[]>;
   getShow(id: number): Promise<Show | undefined>;
@@ -132,7 +135,7 @@ export class DatabaseStorage implements IStorage {
   async upsertUser(userData: UpsertUser): Promise<User> {
     const existingUsers = await db.select({ count: sql<number>`count(*)` }).from(users);
     const isFirstUser = Number(existingUsers[0].count) === 0;
-    
+
     const [user] = await db
       .insert(users)
       .values({
@@ -176,6 +179,25 @@ export class DatabaseStorage implements IStorage {
     const [updated] = await db
       .update(users)
       .set({ isAdmin, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
+  }
+
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.googleId, googleId));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async updateUserGoogleId(userId: string, googleId: string): Promise<User | undefined> {
+    const [updated] = await db
+      .update(users)
+      .set({ googleId, updatedAt: new Date() })
       .where(eq(users.id, userId))
       .returning();
     return updated;
@@ -539,7 +561,7 @@ export class DatabaseStorage implements IStorage {
   async getFriendsActivities(userId: string, limit: number = 50): Promise<(Activity & { user: User; badge?: Badge; show?: Show })[]> {
     const friends = await this.getFriends(userId);
     const friendIds = friends.map((f) => f.id);
-    
+
     if (friendIds.length === 0) return [];
 
     const results = await db
@@ -596,7 +618,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Filter by category through shows table
-    const categoryFilter = category === "anime" 
+    const categoryFilter = category === "anime"
       ? eq(shows.category, "anime")
       : or(eq(shows.category, "movie"), eq(shows.category, "tv_series"));
 
