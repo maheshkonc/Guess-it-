@@ -2,7 +2,7 @@ import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { z } from "zod";
 import { storage } from "./storage";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { setupGoogleAuth, isAuthenticated } from "./googleAuth";
 import { insertShowSchema, insertQuestionSchema, insertBadgeSchema } from "@shared/schema";
 import { searchAnime, getAnimeById, getAnimeCharacters, getAnimeStaff, getAnimeEpisodes } from "./jikan";
 import { searchMovies, searchTVShows, getFullMovieData, getFullTVData, getTMDBImageUrl } from "./tmdb";
@@ -20,7 +20,7 @@ const isAdmin = async (req: any, res: Response, next: NextFunction) => {
 };
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  await setupAuth(app);
+  await setupGoogleAuth(app);
 
   app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
     try {
@@ -167,11 +167,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const { showId, starLevel, level, correctAnswers = 5, totalQuestions = 5, passed } = req.body;
-      
+
       // Support both field names: starLevel (frontend) and level (legacy)
       const currentLevel = parseInt(starLevel || level, 10);
       const parsedShowId = parseInt(showId, 10);
-      
+
       if (isNaN(currentLevel) || isNaN(parsedShowId)) {
         return res.status(400).json({ message: "Invalid showId or level" });
       }
@@ -214,7 +214,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
 
         await checkAndAwardBadges(userId, parsedShowId, newLevel, totalStars);
-        
+
         return res.json({ success: true, passed, newLevel });
       }
 
@@ -315,7 +315,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Invalid request body", errors: parsed.error.errors });
       }
       const { receiverId } = parsed.data;
-      
+
       if (senderId === receiverId) {
         return res.status(400).json({ message: "Cannot send friend request to yourself" });
       }
@@ -691,11 +691,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         if (!anime) {
           return res.status(500).json({ message: "Failed to fetch anime data from MyAnimeList" });
         }
-        
+
         const characters = await getAnimeCharacters(show.malId);
         const staff = await getAnimeStaff(show.malId);
         const episodes = await getAnimeEpisodes(show.malId);
-        
+
         console.log(`Generating AI questions for "${anime.title}"...`);
         generatedQuestions = await generateAIQuizQuestions({
           anime,
@@ -711,8 +711,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
         const isMovie = show.category === "movie";
         console.log(`Fetching ${isMovie ? "movie" : "TV"} data for TMDB ID ${show.tmdbId}...`);
-        
-        const tmdbData = isMovie 
+
+        const tmdbData = isMovie
           ? await getFullMovieData(show.tmdbId)
           : await getFullTVData(show.tmdbId);
 
@@ -725,7 +725,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       } else {
         return res.status(400).json({ message: "Unknown show category" });
       }
-      
+
       if (!generatedQuestions || generatedQuestions.length === 0) {
         return res.status(500).json({ message: "Failed to generate questions. Please try again." });
       }
@@ -750,11 +750,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Update show's total questions
       await storage.updateShow(showId, { totalQuestions: generatedQuestions.length });
 
-      res.json({ 
-        success: true, 
+      res.json({
+        success: true,
         deletedCount,
         generatedCount: generatedQuestions.length,
-        questions: generatedQuestions 
+        questions: generatedQuestions
       });
     } catch (error) {
       console.error("Error generating questions:", error);
@@ -782,9 +782,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Fetch anime data from Jikan to get image and description
       const animeData = await getAnimeById(malId);
-      
+
       const updateData: any = { malId };
-      
+
       if (animeData) {
         if (animeData.images?.jpg?.large_image_url) {
           updateData.imageUrl = animeData.images.jpg.large_image_url;
@@ -822,12 +822,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       // Fetch data from TMDB to get image and description
-      const tmdbData = type === "movie" 
+      const tmdbData = type === "movie"
         ? await getFullMovieData(tmdbId)
         : await getFullTVData(tmdbId);
-      
+
       const updateData: any = { tmdbId };
-      
+
       if (tmdbData) {
         const posterPath = (tmdbData.details as any).poster_path;
         if (posterPath) {
@@ -851,9 +851,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const allShows = await storage.getAllShows();
       const animeShows = allShows.filter(s => s.category === "anime" && s.malId);
-      
+
       const results: { showId: number; title: string; success: boolean; imageUrl?: string }[] = [];
-      
+
       for (const show of animeShows) {
         try {
           const animeData = await getAnimeById(show.malId!);
@@ -862,11 +862,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
               imageUrl: animeData.images.jpg.large_image_url,
               description: animeData.synopsis || show.description
             });
-            results.push({ 
-              showId: show.id, 
-              title: show.title, 
-              success: true, 
-              imageUrl: animeData.images.jpg.large_image_url 
+            results.push({
+              showId: show.id,
+              title: show.title,
+              success: true,
+              imageUrl: animeData.images.jpg.large_image_url
             });
           } else {
             results.push({ showId: show.id, title: show.title, success: false });
@@ -875,10 +875,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           results.push({ showId: show.id, title: show.title, success: false });
         }
       }
-      
-      res.json({ 
+
+      res.json({
         message: `Refreshed images for ${results.filter(r => r.success).length}/${animeShows.length} anime shows`,
-        results 
+        results
       });
     } catch (error) {
       console.error("Error refreshing images:", error);
@@ -953,9 +953,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { category } = req.body;
       const validCategory = category === "anime" || category === "tv-movies" ? category : undefined;
-      
+
       const quotesList = await storage.getRandomQuotesFromAnyShow(10, validCategory);
-      
+
       if (quotesList.length === 0) {
         return res.status(400).json({ message: "No quotes available" });
       }
@@ -970,18 +970,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/quote-game/answer", isAuthenticated, async (req: any, res) => {
     try {
       const { sessionId, quoteId, selectedAnswer, correctAnswer } = req.body;
-      
+
       const isCorrect = selectedAnswer === correctAnswer;
-      
+
       const session = await storage.updateQuoteGameSession(sessionId, {
         currentQuoteIndex: (req.body.currentIndex || 0) + 1,
         correctAnswers: isCorrect ? (req.body.correctSoFar || 0) + 1 : (req.body.correctSoFar || 0),
       });
 
-      res.json({ 
-        isCorrect, 
+      res.json({
+        isCorrect,
         session,
-        correctAnswer 
+        correctAnswer
       });
     } catch (error) {
       console.error("Error submitting answer:", error);
@@ -1015,7 +1015,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/mind-reading/ask", async (req, res) => {
     try {
       const { category, history, questionCount } = req.body;
-      
+
       if (!category) {
         return res.status(400).json({ message: "Category is required" });
       }
@@ -1033,7 +1033,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/mind-reading/guess", async (req, res) => {
     try {
       const { category, history } = req.body;
-      
+
       if (!category || !history) {
         return res.status(400).json({ message: "Category and history are required" });
       }
@@ -1052,7 +1052,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/mind-reading/feedback", async (req, res) => {
     try {
       const { category, history, aiGuess, actualAnswer, userId } = req.body;
-      
+
       if (!category || !actualAnswer) {
         return res.status(400).json({ message: "Category and actual answer are required" });
       }
@@ -1082,10 +1082,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         signature,
       });
 
-      res.json({ 
-        success: true, 
+      res.json({
+        success: true,
         message: "Thank you for your feedback! I'll learn from this.",
-        feedbackId: feedback.id 
+        feedbackId: feedback.id
       });
     } catch (error) {
       console.error("Error saving mind reading feedback:", error);
