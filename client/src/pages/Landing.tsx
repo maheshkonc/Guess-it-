@@ -113,7 +113,7 @@ export default function Landing() {
 
     return (
       <motion.div variants={itemVariants}>
-        <a href={`/api/login?redirect=${href}`}>{content}</a>
+        <a href={`/api/auth/google?redirect=${href}`}>{content}</a>
       </motion.div>
     );
   };

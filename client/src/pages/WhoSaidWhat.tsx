@@ -42,7 +42,7 @@ export default function WhoSaidWhat() {
         variant: "destructive",
       });
       setTimeout(() => {
-        window.location.href = "/api/login";
+        window.location.href = "/api/auth/google";
       }, 500);
     }
   }, [isAuthenticated, authLoading, toast]);
@@ -88,7 +88,7 @@ export default function WhoSaidWhat() {
           variant: "destructive",
         });
         setTimeout(() => {
-          window.location.href = "/api/login";
+          window.location.href = "/api/auth/google";
         }, 500);
       }
     },

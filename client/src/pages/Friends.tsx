@@ -113,7 +113,7 @@ export default function Friends() {
   }
 
   if (!isAuthenticated) {
-    window.location.href = "/api/login";
+    window.location.href = "/api/auth/google";
     return null;
   }
 
