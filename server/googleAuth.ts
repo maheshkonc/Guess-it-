@@ -121,7 +121,8 @@ export async function setupGoogleAuth(app: Express) {
             if (err) {
                 return res.status(500).json({ message: "Logout failed" });
             }
-            res.json({ message: "Logged out successfully" });
+            // Redirect to login page after logout
+            res.redirect("/login");
         });
     });
 
