@@ -1,0 +1,112 @@
+Right now, you are moving the image, not animating the character.
+
+So the browser is like:
+
+“Cool, I’ll just drag this PNG down the screen.”
+
+Your brain is like:
+
+“WHY IS HE NOT RUNNING 😭”
+
+Both are technically correct… but emotionally wrong.
+
+The core mistake
+
+You did position animation, not run animation.
+
+There are two different things in a running game:
+
+Movement → character goes down the screen
+
+Run animation → legs/arms move (frame-by-frame)
+
+You only implemented #1.
+
+How real running works in games 🏃‍♂️
+
+Think of it like this:
+
+Background / position moves → gives direction
+
+Sprite frames change → gives life
+
+If frames don’t change, it looks like a photo sliding.
+
+The correct mental model
+
+👉 Movement ≠ Animation
+
+You need both at the same time.
+
+Game Loop:
+- Move character position
+- Change character frame (run cycle)
+- Repeat 60 times per second
+
+How to fix it (simple steps)
+1️⃣ Use a sprite sheet (VERY IMPORTANT)
+
+Instead of one image:
+
+❌ character.png
+✅ character_run.png (multiple frames in one image)
+
+Example:
+
+[run1][run2][run3][run4]
+
+2️⃣ Animate the sprite, not the div
+
+You must switch frames rapidly.
+
+Two common ways:
+
+Option A: CSS sprite animation (simple)
+
+Use background-position
+
+Shift background every few milliseconds
+
+Option B: JavaScript frame loop (more control)
+
+Change frame index in requestAnimationFrame
+
+Perfect for games
+
+3️⃣ Move AND animate at the same time
+
+This is the secret sauce 👇
+
+Y position → moves down
+
+Frame index → cycles run animation
+
+If either is missing → looks fake.
+
+Why your current result looks wrong
+
+Because visually the brain says:
+
+“This guy isn’t running… the universe is dragging him.”
+
+Games never forgive that.
+
+Quick test to check if you’re doing it right
+
+Ask yourself:
+
+If I stop movement, do legs still move?
+
+❌ No → still wrong
+
+✅ Yes → correct
+
+Startup-style takeaway 🚀
+
+This is a product illusion problem.
+
+Users don’t care about logic.
+They care about believability.
+
+Running = motion + animation
+Not one. Both.

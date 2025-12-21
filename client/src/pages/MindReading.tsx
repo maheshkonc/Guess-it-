@@ -6,12 +6,13 @@ import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Brain, Sparkles, ArrowLeft, RotateCcw, Check, X, HelpCircle, RefreshCw } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Brain, Sparkles, ArrowLeft, RotateCcw, Check, X, HelpCircle, RefreshCw, Send, Lightbulb } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { apiRequest } from "@/lib/queryClient";
 import fantasyBg from "@assets/image_1765898623704.png";
 
-type GameState = "start" | "thinking" | "playing" | "guessing" | "result" | "error";
+type GameState = "start" | "thinking" | "playing" | "guessing" | "result" | "feedback" | "error";
 type ThinkingCategory = "character" | "animal" | "object" | null;
 
 interface Message {
@@ -37,6 +38,8 @@ export default function MindReading() {
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [hasError, setHasError] = useState(false);
+  const [feedbackAnswer, setFeedbackAnswer] = useState("");
+  const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -57,6 +60,13 @@ export default function MindReading() {
   const makeGuessMutation = useMutation({
     mutationFn: async (data: { category: string; history: GameHistory[] }) => {
       const response = await apiRequest("POST", "/api/mind-reading/guess", data);
+      return response.json();
+    },
+  });
+
+  const submitFeedbackMutation = useMutation({
+    mutationFn: async (data: { category: string; history: GameHistory[]; aiGuess: string; actualAnswer: string; userId?: string }) => {
+      const response = await apiRequest("POST", "/api/mind-reading/feedback", data);
       return response.json();
     },
   });
@@ -157,7 +167,7 @@ export default function MindReading() {
     setHasError(false);
 
     try {
-      if (questionCount >= 15 || (questionCount >= 10 && Math.random() > 0.6)) {
+      if (questionCount >= 18) {
         const guessResult = await makeGuessMutation.mutateAsync({
           category,
           history: newHistory,
@@ -230,18 +240,48 @@ export default function MindReading() {
 
   const handleGuessResult = (correct: boolean) => {
     setIsCorrect(correct);
-    setGameState("result");
     
     if (correct) {
+      setGameState("result");
       setMessages(prev => [...prev, 
         { type: "user", content: "Yes, that's right!" },
         { type: "agent", content: "I read your mind! That was fun!" }
       ]);
     } else {
+      setGameState("feedback");
       setMessages(prev => [...prev, 
         { type: "user", content: "No, that's not it." },
-        { type: "agent", content: "Hmm, I couldn't quite read your mind this time. Want to play again?" }
+        { type: "agent", content: "Hmm, what were you actually thinking of? I'd like to learn from this!" }
       ]);
+    }
+  };
+
+  const handleSubmitFeedback = async () => {
+    if (!feedbackAnswer.trim() || !category) return;
+    
+    setIsLoading(true);
+    try {
+      await submitFeedbackMutation.mutateAsync({
+        category,
+        history,
+        aiGuess: guess,
+        actualAnswer: feedbackAnswer.trim(),
+        userId: user?.id,
+      });
+      setFeedbackSubmitted(true);
+      setMessages(prev => [...prev, 
+        { type: "user", content: feedbackAnswer },
+        { type: "agent", content: "Thank you! I'll remember this for next time. The more we play, the better I get!" }
+      ]);
+      setGameState("result");
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      setMessages(prev => [...prev, 
+        { type: "agent", content: "I couldn't save that, but thanks for playing! Let's try again." }
+      ]);
+      setGameState("result");
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -254,6 +294,8 @@ export default function MindReading() {
     setGuess("");
     setIsCorrect(null);
     setHasError(false);
+    setFeedbackAnswer("");
+    setFeedbackSubmitted(false);
   };
 
   return (
@@ -411,7 +453,7 @@ export default function MindReading() {
               </motion.div>
             )}
 
-            {(gameState === "playing" || gameState === "guessing" || gameState === "result") && (
+            {(gameState === "playing" || gameState === "guessing" || gameState === "feedback" || gameState === "result") && (
               <motion.div
                 key="game"
                 initial={{ opacity: 0, y: 20 }}
@@ -561,6 +603,51 @@ export default function MindReading() {
                             No, that's wrong
                           </Button>
                         </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                )}
+
+                {gameState === "feedback" && !isLoading && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                  >
+                    <Card className="overflow-visible bg-gradient-to-r from-amber-500/10 to-orange-500/10">
+                      <CardContent className="p-6">
+                        <div className="flex items-center gap-2 mb-4">
+                          <Lightbulb className="w-5 h-5 text-amber-500" />
+                          <p className="font-medium" data-testid="text-feedback-prompt">Help me learn!</p>
+                        </div>
+                        <p className="text-muted-foreground text-sm mb-4">
+                          What were you actually thinking of? This helps me get better at reading minds!
+                        </p>
+                        <div className="flex gap-2">
+                          <Input
+                            value={feedbackAnswer}
+                            onChange={(e) => setFeedbackAnswer(e.target.value)}
+                            placeholder="Enter what you were thinking of..."
+                            className="flex-1"
+                            data-testid="input-feedback-answer"
+                            onKeyDown={(e) => e.key === "Enter" && handleSubmitFeedback()}
+                          />
+                          <Button
+                            onClick={handleSubmitFeedback}
+                            disabled={!feedbackAnswer.trim()}
+                            data-testid="button-submit-feedback"
+                          >
+                            <Send className="w-4 h-4" />
+                          </Button>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="mt-3 text-muted-foreground"
+                          onClick={() => setGameState("result")}
+                          data-testid="button-skip-feedback"
+                        >
+                          Skip
+                        </Button>
                       </CardContent>
                     </Card>
                   </motion.div>

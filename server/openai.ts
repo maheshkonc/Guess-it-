@@ -560,69 +560,194 @@ interface MindReadingHistory {
   answer: string;
 }
 
+interface FeedbackData {
+  actualAnswer: string;
+  questionHistory: any;
+  aiGuess: string | null;
+}
+
 export async function askMindReadingQuestion(
   category: string,
   history: MindReadingHistory[],
-  questionCount: number
+  questionCount: number,
+  feedbackData?: FeedbackData[]
 ): Promise<{ question: string; shouldGuess: boolean; guess?: string }> {
-  const categoryDescriptions = {
-    character: "a character from anime, movies, or TV shows",
-    animal: "an animal (real or fictional)",
-    object: "an object or thing",
+  const categoryStrategies = {
+    character: {
+      desc: "a character from anime, movies, or TV shows",
+      strategy: `QUESTIONING STRATEGY FOR CHARACTERS (use binary search approach):
+Phase 1 (Q1-3): Narrow down the media type and origin
+- Is this character from anime/Japanese animation?
+- Is this character from a movie (not TV series)?
+- Is this from something released in the last 10 years?
+
+Phase 2 (Q4-6): Narrow down the franchise/genre
+- Is this from an action/adventure story?
+- Is this character from a very popular/mainstream franchise (known to most people)?
+- Does this franchise have supernatural or fantasy elements?
+
+Phase 3 (Q7-10): Character traits
+- Is this character the main protagonist?
+- Is this character male?
+- Does this character have any special powers or abilities?
+- Is this character considered a hero (not villain or antihero)?
+
+Phase 4 (Q11+): Specific identifying features
+- Ask about distinctive visual traits, relationships, or iconic moments
+- Look for the unique identifying characteristics`
+    },
+    animal: {
+      desc: "an animal (real or fictional)",
+      strategy: `QUESTIONING STRATEGY FOR ANIMALS (use taxonomic approach):
+Phase 1 (Q1-3): Basic classification
+- Is this a real animal (not fictional/mythological)?
+- Is this animal a mammal?
+- Does this animal typically live in the wild (not domesticated)?
+
+Phase 2 (Q4-6): Habitat and size
+- Is this animal larger than a house cat?
+- Can this animal be found in Africa or Asia?
+- Does this animal live primarily on land (not water)?
+
+Phase 3 (Q7-10): Specific traits
+- Is this animal a predator/carnivore?
+- Does this animal have four legs?
+- Is this animal commonly seen in zoos?
+- Does this animal have fur (not scales, feathers, or skin)?
+
+Phase 4 (Q11+): Distinguishing features
+- Ask about unique physical features, behaviors, or habitats`
+    },
+    object: {
+      desc: "an object or thing",
+      strategy: `QUESTIONING STRATEGY FOR OBJECTS (use functional approach):
+Phase 1 (Q1-3): Basic nature
+- Is this object something you would find inside a house?
+- Is this object something you use every day?
+- Is this object electronic/requires power?
+
+Phase 2 (Q4-6): Purpose and usage
+- Is this object primarily used for work or productivity?
+- Can you hold this object with one hand?
+- Is this object typically found in a kitchen or bathroom?
+
+Phase 3 (Q7-10): Physical properties
+- Is this object made primarily of metal?
+- Does this object have moving parts?
+- Would this object fit in a backpack?
+- Is this object more expensive than $50?
+
+Phase 4 (Q11+): Specific identification
+- Ask about specific uses, materials, or distinguishing features`
+    },
   };
 
-  const categoryDesc = categoryDescriptions[category as keyof typeof categoryDescriptions] || category;
+  const catStrategy = categoryStrategies[category as keyof typeof categoryStrategies] || {
+    desc: category,
+    strategy: "Ask strategic yes/no questions to narrow down possibilities."
+  };
 
+  // Format history with answer indicators
   const historyText = history.length > 0
-    ? `Previous questions and answers:\n${history.map((h, i) => `Q${i + 1}: ${h.question}\nA${i + 1}: ${h.answer}`).join("\n\n")}`
+    ? `Previous questions and answers:\n${history.map((h, i) => {
+        const answer = h.answer.toLowerCase();
+        let indicator = "";
+        if (answer.includes("yes")) indicator = "[YES]";
+        else if (answer.includes("no")) indicator = "[NO]";
+        else if (answer.includes("maybe") || answer.includes("don't know") || answer.includes("not sure")) indicator = "[SKIP - ask something else]";
+        else indicator = "[UNCLEAR]";
+        return `Q${i + 1}: ${h.question}\nA${i + 1}: ${h.answer} ${indicator}`;
+      }).join("\n\n")}`
     : "No previous questions yet.";
 
-  const prompt = `You are playing a mind-reading guessing game. The user is thinking of ${categoryDesc}.
+  // Analyze what we know so far
+  const yesAnswers = history.filter(h => h.answer.toLowerCase().includes("yes")).length;
+  const noAnswers = history.filter(h => h.answer.toLowerCase().includes("no")).length;
+  const unclearAnswers = history.filter(h => {
+    const a = h.answer.toLowerCase();
+    return a.includes("maybe") || a.includes("don't know") || a.includes("not sure");
+  }).length;
+  const totalClear = yesAnswers + noAnswers;
 
+  // Build learning context from feedback data
+  let learningContext = "";
+  if (feedbackData && feedbackData.length > 0) {
+    const knownAnswers = feedbackData.slice(0, 20).map(f => f.actualAnswer);
+    const uniqueAnswers = Array.from(new Set(knownAnswers));
+    learningContext = `\nKNOWN ANSWERS FROM PAST GAMES (check if current clues match any):
+${uniqueAnswers.join(", ")}`;
+  }
+
+  const prompt = `You are an expert at the 20-questions guessing game. The user is thinking of ${catStrategy.desc}.
+
+${catStrategy.strategy}
+
+CURRENT GAME STATE:
 ${historyText}
 
-Question count so far: ${questionCount}
+Question count: ${questionCount}
+Clear answers (Yes/No): ${totalClear} | Unclear answers to skip: ${unclearAnswers}
+${learningContext}
 
-Your task:
-1. If you have enough information to make a confident guess (based on the answers so far), respond with a guess.
-2. Otherwise, ask a strategic yes/no question to narrow down the possibilities.
+IMPORTANT RULES:
+1. Follow the phased questioning strategy above - don't skip phases
+2. Your question should split remaining possibilities roughly in half
+3. NEVER repeat or rephrase questions already asked
+4. NEVER include examples or hints in questions (no "like X or Y")
+5. If user answered "maybe" or "I don't know" - that topic is unhelpful, ask about something DIFFERENT
+6. DO NOT GUESS until you have asked at least 10 questions with clear yes/no answers
+7. Even with 10+ questions, only guess if you are truly confident you know the answer
 
-Rules for questions:
-- Ask simple, clear yes/no questions
-- Each question should significantly narrow down possibilities
-- Don't repeat questions that were already asked
-- Questions should be fun and engaging
-- Progress from general to specific questions
-- NEVER include specific examples in your questions (e.g., don't say "like a dog or cat", "such as an elephant", "for example a lion")
-- Questions must be abstract and not give hints about possible answers
-- For characters: start with media type, then franchise, then specific traits
-- For animals: ask about categories (mammal, reptile, etc.), size, habitat, diet - but never name specific animals
-- For objects: start with usage, location, then physical properties - but never name specific objects
+${questionCount >= 10 && totalClear >= 8 ? "You may now consider guessing if you have strong evidence." : "Keep asking questions - do not guess yet."}
+${questionCount >= 14 ? "CRITICAL: You should make your best guess now based on all available information." : ""}
 
 Respond in JSON format:
 {
-  "shouldGuess": boolean (true if confident enough to guess, false to ask another question),
-  "question": "your next yes/no question" (only if shouldGuess is false),
-  "guess": "your guess" (only if shouldGuess is true)
-}
-
-Be strategic and try to guess in 10-15 questions. After 12+ questions, be more willing to make a guess.`;
+  "analysis": "Brief analysis of what you know and your reasoning",
+  "shouldGuess": boolean (MUST be false if questionCount < 10 or totalClear < 8),
+  "question": "your next yes/no question" (required if shouldGuess is false),
+  "guess": "your specific guess - the actual name" (required if shouldGuess is true),
+  "confidence": "low/medium/high"
+}`;
 
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.7,
-      max_tokens: 200,
+      messages: [
+        { 
+          role: "system", 
+          content: `You are an expert at the 20-questions game. You excel at:
+1. Asking strategic questions that eliminate half the possibilities
+2. Keeping track of all clues from yes/no answers
+3. Making accurate guesses based on accumulated evidence
+
+For CHARACTERS, common answers include: Naruto, Goku, Luffy, Light Yagami, Eren Yeager, Levi Ackerman, Mikasa, Sasuke, Itachi, Kakashi, Vegeta, Gohan, Tanjiro, Nezuko, Zenitsu, Deku, All Might, Bakugo, Spider-Man, Batman, Iron Man, Captain America, Thor, Joker, Harry Potter, Sherlock Holmes, Walter White, Jon Snow, Daenerys, Darth Vader, Luke Skywalker, Mario, Pikachu, etc.
+
+For ANIMALS, common answers include: Dog, Cat, Lion, Tiger, Elephant, Giraffe, Penguin, Eagle, Wolf, Bear, Dolphin, Shark, Snake, Turtle, Rabbit, Horse, Cow, Chicken, Owl, Fox, etc.
+
+For OBJECTS, common answers include: Phone, Computer, Chair, Table, Car, Bicycle, Book, Pen, Cup, Plate, TV, Lamp, Clock, Mirror, Bed, Pillow, etc.
+
+Think about which of these (or similar) matches the clues best.`
+        },
+        { role: "user", content: prompt }
+      ],
+      temperature: 0.2,
+      max_tokens: 400,
       response_format: { type: "json_object" },
     });
 
     const content = response.choices[0].message.content || "{}";
     const result = JSON.parse(content);
 
+    // Enforce minimum 10 questions with at least 8 clear yes/no answers before guessing
+    // This prevents the AI from guessing too early with insufficient information
+    const hasEnoughInfo = questionCount >= 10 && totalClear >= 8;
+    const forceGuess = questionCount >= 14; // After 14 questions, must guess
+    const shouldGuess = forceGuess || (hasEnoughInfo && result.shouldGuess && result.confidence !== "low");
+
     return {
       question: result.question || "Is it well-known?",
-      shouldGuess: result.shouldGuess || false,
+      shouldGuess: shouldGuess || false,
       guess: result.guess,
     };
   } catch (error: any) {
@@ -756,7 +881,8 @@ REQUIREMENTS:
 
 export async function makeMindReadingGuess(
   category: string,
-  history: MindReadingHistory[]
+  history: MindReadingHistory[],
+  feedbackData?: FeedbackData[]
 ): Promise<{ guess: string }> {
   const categoryDescriptions = {
     character: "a character from anime, movies, or TV shows",
@@ -766,36 +892,99 @@ export async function makeMindReadingGuess(
 
   const categoryDesc = categoryDescriptions[category as keyof typeof categoryDescriptions] || category;
 
+  // Format history with clear YES/NO/MAYBE indicators
   const historyText = history
-    .map((h, i) => `Q${i + 1}: ${h.question}\nA${i + 1}: ${h.answer}`)
+    .map((h, i) => {
+      const answer = h.answer.toLowerCase();
+      let indicator = "";
+      if (answer.includes("yes")) indicator = "[YES]";
+      else if (answer.includes("no")) indicator = "[NO]";
+      else if (answer.includes("maybe")) indicator = "[MAYBE]";
+      else indicator = "[UNCLEAR]";
+      return `Q${i + 1}: ${h.question}\nA${i + 1}: ${h.answer} ${indicator}`;
+    })
     .join("\n\n");
 
-  const prompt = `You are playing a mind-reading guessing game. The user is thinking of ${categoryDesc}.
+  // Summarize what we know
+  const yesClues = history.filter(h => h.answer.toLowerCase().includes("yes")).map(h => h.question);
+  const noClues = history.filter(h => h.answer.toLowerCase().includes("no")).map(h => h.question);
 
-Here are all the questions asked and answers given:
+  // Build learning context from feedback
+  let learningContext = "";
+  if (feedbackData && feedbackData.length > 0) {
+    const relevantFeedback = feedbackData.slice(0, 15).map(f => {
+      const fHistory = f.questionHistory as any[];
+      const keyCues = fHistory?.slice(0, 5).map((h: any) => {
+        const ans = h.answer?.toLowerCase() || "";
+        if (ans.includes("yes")) return `YES to "${h.question}"`;
+        if (ans.includes("no")) return `NO to "${h.question}"`;
+        return null;
+      }).filter(Boolean).join("; ") || "";
+      return `- "${f.actualAnswer}": ${keyCues}${f.aiGuess ? ` [I wrongly guessed "${f.aiGuess}"]` : ""}`;
+    }).join("\n");
+    
+    learningContext = `\n\nLEARNED PATTERNS FROM PAST GAMES (use these to avoid mistakes):
+${relevantFeedback}
+
+IMPORTANT: Check if current answers match any pattern above. If so, use that answer!`;
+  }
+
+  const prompt = `You are an expert at the 20-questions guessing game. You MUST make a guess now.
+
+The user is thinking of ${categoryDesc}.
+
+COMPLETE QUESTION/ANSWER HISTORY:
 ${historyText}
 
-Based on all these clues, make your best guess at what the user is thinking of.
+SUMMARY OF CLUES:
+Things that ARE true (YES answers):
+${yesClues.length > 0 ? yesClues.map(q => `- ${q}`).join("\n") : "- None yet"}
 
-Important:
-- Consider ALL the answers carefully
-- Make a specific guess (not a category)
-- For characters: give the character's name
-- For animals: give the specific animal name
-- For objects: give the specific object name
+Things that are NOT true (NO answers):
+${noClues.length > 0 ? noClues.map(q => `- ${q}`).join("\n") : "- None yet"}
+${learningContext}
+
+YOUR TASK:
+1. Analyze ALL the clues carefully
+2. Think of the TOP 3 most likely answers
+3. Choose the MOST LIKELY one based on the evidence
+4. If you see a pattern from past games that matches, USE that answer!
+
+CRITICAL:
+- Give a SPECIFIC answer (the actual name)
+- For characters: Full character name (e.g., "Naruto Uzumaki", "Spider-Man", "Sherlock Holmes")
+- For animals: Specific animal (e.g., "Lion", "Golden Retriever", "Bald Eagle")
+- For objects: Specific object (e.g., "Smartphone", "Coffee Mug", "Bicycle")
+- NEVER guess a category or type - always a specific thing
 
 Respond in JSON format:
 {
-  "guess": "your specific guess",
-  "reasoning": "brief explanation of why you think this"
+  "analysis": "What the clues tell me...",
+  "topCandidates": ["candidate1", "candidate2", "candidate3"],
+  "guess": "your single best specific guess",
+  "confidence": "low/medium/high",
+  "reasoning": "Why this is my best guess"
 }`;
 
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
-      messages: [{ role: "user", content: prompt }],
-      temperature: 0.3,
-      max_tokens: 150,
+      messages: [
+        {
+          role: "system",
+          content: `You are an expert at the 20-questions guessing game. Based on all the clues gathered, you must make your BEST guess.
+
+COMMON ANSWERS BY CATEGORY:
+- Characters: Naruto, Goku, Luffy, Light Yagami, Eren Yeager, Levi, Mikasa, Sasuke, Itachi, Kakashi, Vegeta, Tanjiro, Nezuko, Deku, All Might, Bakugo, Spider-Man, Batman, Iron Man, Captain America, Joker, Harry Potter, Sherlock Holmes, Jon Snow, Daenerys, Darth Vader, Luke Skywalker, Mario, Pikachu, Spongebob, Mickey Mouse
+- Animals: Dog, Cat, Lion, Tiger, Elephant, Giraffe, Penguin, Eagle, Wolf, Bear, Dolphin, Shark, Snake, Owl, Fox, Rabbit, Horse
+- Objects: Phone, Computer, Chair, Table, Car, Book, Pen, Cup, TV, Clock, Bed, Pillow, Lamp
+
+Match the clues to find the best answer from common options or similar.`
+        },
+        { role: "user", content: prompt }
+      ],
+      temperature: 0.1,
+      max_tokens: 500,
       response_format: { type: "json_object" },
     });
 
@@ -810,5 +999,51 @@ Respond in JSON format:
     return {
       guess: "Something mysterious!",
     };
+  }
+}
+
+interface FeedbackChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export async function getFeedbackChatResponse(
+  messages: FeedbackChatMessage[]
+): Promise<string> {
+  const systemPrompt = `You are a friendly and helpful feedback assistant for a fan quiz gaming platform. This platform has games like "Fan Quiz" (trivia about anime, movies, and TV shows), "Mind Reading" (a 20-questions guessing game), and "Who Said What" (quote identification game).
+
+Your role is to:
+1. Welcome users warmly and ask about their experience
+2. Listen to their suggestions for new games, features, or improvements
+3. Collect feedback about what they like or dislike
+4. Thank them sincerely for their input
+5. Be conversational, friendly, and encouraging
+
+Guidelines:
+- Keep responses short and friendly (1-3 sentences typically)
+- Show genuine interest in their feedback
+- Ask follow-up questions to understand their suggestions better
+- Never be dismissive of any feedback
+- If they suggest new game ideas or shows to add, be enthusiastic
+- Use a casual, warm tone
+- Never use emojis
+
+Start by welcoming them and asking how they're enjoying the platform or if they have any suggestions.`;
+
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...messages.map(m => ({ role: m.role as "user" | "assistant", content: m.content }))
+      ],
+      temperature: 0.7,
+      max_tokens: 200,
+    });
+
+    return response.choices[0]?.message?.content || "Thanks for reaching out! How can I help you today?";
+  } catch (error: any) {
+    console.error("Feedback chat error:", error.message);
+    return "I'm here to listen! What's on your mind?";
   }
 }

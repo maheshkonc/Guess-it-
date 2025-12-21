@@ -1,7 +1,12 @@
-<<<<<<< HEAD
 # GuessPop - Fan Quiz Platform
 
+[![GitHub](https://img.shields.io/badge/GitHub-Repository-black?logo=github)](https://github.com/maheshkonc/Guess-it-)
+
 A gamified web application where fans test their knowledge of anime, movies, and TV series through progressive difficulty quizzes. Features include star levels, badges, leaderboards, and AI-powered game modes.
+
+**Live Demo:** [guesspop.it.com](https://www.guesspop.it.com)
+
+**Repository:** [github.com/maheshkonc/Guess-it-](https://github.com/maheshkonc/Guess-it-)
 
 ## Features
 
@@ -34,8 +39,8 @@ A gamified web application where fans test their knowledge of anime, movies, and
 ### 1. Clone the Repository
 
 ```bash
-git clone <your-repo-url>
-cd fan-quiz-platform
+git clone https://github.com/maheshkonc/Guess-it-.git
+cd Guess-it-
 ```
 
 ### 2. Install Dependencies
@@ -308,7 +313,3 @@ MIT
 ## Support
 
 For issues and feature requests, please open a GitHub issue.
-=======
-# fan-page
->>>>>>> d230abf6060b6f0e5959d1529f3a21db662987b9
-# Guess-it-

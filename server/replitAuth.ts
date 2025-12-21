@@ -129,16 +129,6 @@ export async function setupAuth(app: Express) {
 }
 
 export const isAuthenticated: RequestHandler = async (req, res, next) => {
-  // In local development mode without Replit Auth, allow all requests
-  if (!process.env.REPL_ID) {
-    // Set a mock user for local dev
-    (req as any).user = {
-      claims: { sub: 'local-dev-user' },
-      expires_at: Math.floor(Date.now() / 1000) + 3600 // 1 hour from now
-    };
-    return next();
-  }
-
   const user = req.user as any;
 
   if (!req.isAuthenticated() || !user.expires_at) {
