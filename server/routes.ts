@@ -59,7 +59,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/progress", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id; // Google OAuth stores user.id directly
       const progress = await storage.getUserProgress(userId);
       res.json(progress);
     } catch (error) {

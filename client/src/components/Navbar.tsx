@@ -157,12 +157,17 @@ export function Navbar({ user }: NavbarProps) {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="cursor-pointer gap-2 text-destructive focus:text-destructive"
-                  asChild
+                  onClick={() => {
+                    const form = document.createElement('form');
+                    form.method = 'POST';
+                    form.action = '/api/auth/logout';
+                    document.body.appendChild(form);
+                    form.submit();
+                  }}
+                  data-testid="link-logout"
                 >
-                  <a href="/api/logout" data-testid="link-logout">
-                    <LogOut className="w-4 h-4" />
-                    Log out
-                  </a>
+                  <LogOut className="w-4 h-4" />
+                  Log out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
