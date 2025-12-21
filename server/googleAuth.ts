@@ -46,7 +46,9 @@ export async function setupGoogleAuth(app: Express) {
             {
                 clientID: process.env.GOOGLE_CLIENT_ID,
                 clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-                callbackURL: `http://localhost:${process.env.PORT || 3000}/api/auth/google/callback`,
+                callbackURL: process.env.NODE_ENV === 'production'
+                    ? `${process.env.APP_URL}/api/auth/google/callback`
+                    : `http://localhost:${process.env.PORT || 3000}/api/auth/google/callback`,
                 scope: ["profile", "email"],
             },
             async (accessToken, refreshToken, profile, done) => {
