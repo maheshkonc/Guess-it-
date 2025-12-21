@@ -10,7 +10,7 @@ export function getSession() {
     const pgStore = connectPg(session);
     const sessionStore = new pgStore({
         conString: process.env.DATABASE_URL,
-        createTableIfMissing: false,
+        createTableIfMissing: true,
         ttl: sessionTtl,
         tableName: "sessions",
     });
@@ -51,7 +51,7 @@ export async function setupGoogleAuth(app: Express) {
                     : `http://localhost:${process.env.PORT || 3000}/api/auth/google/callback`,
                 scope: ["profile", "email"],
             },
-            async (accessToken, refreshToken, profile, done) => {
+            async (accessToken: string, refreshToken: string, profile: any, done: any) => {
                 try {
                     const email = profile.emails?.[0]?.value;
                     const googleId = profile.id;
@@ -121,8 +121,16 @@ export async function setupGoogleAuth(app: Express) {
             if (err) {
                 return res.status(500).json({ message: "Logout failed" });
             }
-            // Redirect to login page after logout
-            res.redirect("/login");
+            // Destroy the session completely
+            req.session.destroy((destroyErr) => {
+                if (destroyErr) {
+                    console.error("Session destroy error:", destroyErr);
+                }
+                // Clear the session cookie
+                res.clearCookie("connect.sid");
+                // Redirect to login page after logout
+                res.redirect("/login");
+            });
         });
     });
 

@@ -9,10 +9,10 @@ import { searchMovies, searchTVShows, getFullMovieData, getFullTVData, getTMDBIm
 import { generateAIQuizQuestions, generateMovieTVQuizQuestions, askMindReadingQuestion, makeMindReadingGuess, getFeedbackChatResponse } from "./openai";
 
 const isAdmin = async (req: any, res: Response, next: NextFunction) => {
-  if (!req.user?.claims?.sub) {
+  if (!req.user?.id) {
     return res.status(401).json({ message: "Unauthorized" });
   }
-  const user = await storage.getUser(req.user.claims.sub);
+  const user = await storage.getUser(req.user.id);
   if (!user?.isAdmin) {
     return res.status(403).json({ message: "Admin access required" });
   }
@@ -22,16 +22,7 @@ const isAdmin = async (req: any, res: Response, next: NextFunction) => {
 export async function registerRoutes(app: Express): Promise<Server> {
   await setupGoogleAuth(app);
 
-  app.get("/api/auth/user", isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      res.json(user);
-    } catch (error) {
-      console.error("Error fetching user:", error);
-      res.status(500).json({ message: "Failed to fetch user" });
-    }
-  });
+  // Note: /api/auth/user is registered in googleAuth.ts
 
   app.get("/api/shows", async (req, res) => {
     try {
@@ -70,7 +61,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/progress/detailed", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const progress = await storage.getUserProgressDetailed(userId);
       res.json(progress);
     } catch (error) {
@@ -81,7 +72,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/progress/:showId", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const showId = parseInt(req.params.showId);
       let progress = await storage.getUserProgressForShow(userId, showId);
 
@@ -118,7 +109,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/quiz/start", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const { showId, level } = req.body;
 
       let existingSession = await storage.getActiveQuizSession(userId, showId, level);
@@ -146,7 +137,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/quiz/answer", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const { sessionId, questionIndex, isCorrect } = req.body;
 
       const session = await storage.updateQuizSession(sessionId, {
@@ -165,7 +156,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/quiz/complete", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const { showId, starLevel, level, correctAnswers = 5, totalQuestions = 5, passed } = req.body;
 
       // Support both field names: starLevel (frontend) and level (legacy)
@@ -237,7 +228,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/user/badges", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const userBadgeList = await storage.getUserBadges(userId);
       res.json(userBadgeList);
     } catch (error) {
@@ -260,7 +251,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Friend Routes
   app.get("/api/friends", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const friends = await storage.getFriends(userId);
       res.json(friends);
     } catch (error) {
@@ -271,7 +262,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/friends/requests", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const requests = await storage.getFriendRequests(userId);
       res.json(requests);
     } catch (error) {
@@ -282,7 +273,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/friends/leaderboard", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const leaderboard = await storage.getFriendsLeaderboard(userId);
       res.json(leaderboard);
     } catch (error) {
@@ -293,7 +284,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/users/search", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const query = (req.query.q as string) || "";
       if (query.length < 2) {
         return res.json([]);
@@ -308,7 +299,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/friends/request", isAuthenticated, async (req: any, res) => {
     try {
-      const senderId = req.user.claims.sub;
+      const senderId = req.user.id;
       const bodySchema = z.object({ receiverId: z.string() });
       const parsed = bodySchema.safeParse(req.body);
       if (!parsed.success) {
@@ -387,7 +378,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Activity Routes
   app.get("/api/activities", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const limit = parseInt(req.query.limit as string) || 20;
       const userActivities = await storage.getUserActivities(userId, limit);
       res.json(userActivities);
@@ -399,7 +390,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get("/api/activities/friends", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const limit = parseInt(req.query.limit as string) || 50;
       const friendsActivities = await storage.getFriendsActivities(userId, limit);
       res.json(friendsActivities);
@@ -922,7 +913,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/quote-game/start", isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.user.id;
       const { showId, difficulty } = req.body;
 
       let existingSession = await storage.getActiveQuoteGameSession(userId, showId, difficulty);
